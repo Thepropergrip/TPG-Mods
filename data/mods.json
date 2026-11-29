@@ -38,6 +38,52 @@
     "category": "ballistic-missiles"
   },
   {
+    "id": "droid-12-7",
+    "title": "TPG Droid 12.7",
+    "status": "released",
+    "statusConfirmed": true,
+    "featured": false,
+    "version": "3.1.3",
+    "publicVersion": "3.1.3",
+    "releaseLabel": "Released",
+    "sourceFilename": "TPG Droid 12.7 v3.1.3.zip",
+    "image": "/assets/images/droid-01_ukrainian_woodland_front.jpg",
+    "imageAlt": "TPG Droid 12.7 in Ukrainian Woodland, front-quarter view in DCS World",
+    "imageGallery": [
+      {
+        "image": "/assets/images/droid-02_ukrainian_woodland_firing.jpg",
+        "caption": "TPG Droid 12.7 firing its M2HB in DCS World"
+      },
+      {
+        "image": "/assets/images/droid-03_ukrainian_woodland_rear.jpg",
+        "caption": "Rear view of TPG Droid 12.7 in Ukrainian Woodland"
+      },
+      {
+        "image": "/assets/images/droid-04_ukrainian_woodland_profile.png",
+        "caption": "Ukrainian Woodland paint scheme"
+      },
+      {
+        "image": "/assets/images/droid-05_olive_profile.png",
+        "caption": "Olive paint scheme"
+      },
+      {
+        "image": "/assets/images/droid-06_charcoal_profile.png",
+        "caption": "Charcoal paint scheme"
+      },
+      {
+        "image": "/assets/images/droid-07_desert_sand_profile.png",
+        "caption": "Desert Sand paint scheme"
+      }
+    ],
+    "github": {
+      "tag": "droid-12-7-v3.1.3",
+      "assetName": "TPG.Droid.12.7.v3.1.3.zip",
+      "label": "TPG Droid 12.7 v3.1.3.zip",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/droid-12-7-v3.1.3/TPG.Droid.12.7.v3.1.3.zip"
+    },
+    "category": "drones"
+  },
+  {
     "id": "shahed-238-truck",
     "title": "TPG Shahed-238 Truck GPS / ASM",
     "status": "released",

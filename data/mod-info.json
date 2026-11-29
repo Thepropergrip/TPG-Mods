@@ -1269,5 +1269,102 @@
     ],
     "introNote": "Both versions of the TPG Sea Dragon mod work installed singularly, or together.  Pick the variant(s) you want, and have fun!",
     "releaseDate": "2026-11-11"
+  },
+  "droid-12-7": {
+    "type": "Armed unmanned ground vehicle",
+    "summary": "A compact, four-wheel ground drone inspired by the Ukrainian Zmiy Droid 12.7, with an M2HB machine gun and a 150 kg transport capacity.",
+    "introNote": "This is TPG’s interpretation for DCS, rather than an exact replica of the real vehicle.",
+    "releaseDate": "2026-11-29",
+    "facts": [
+      [
+        "Best target types",
+        "Exposed troops, unarmored vehicles and lightly armored targets"
+      ],
+      [
+        "Armament",
+        "M2HB 12.7 mm machine gun"
+      ],
+      [
+        "Ammunition",
+        "610 rounds, including a 102-round spare belt"
+      ],
+      [
+        "Maximum speed in DCS",
+        "Approximately 16.7 km/h"
+      ],
+      [
+        "Transport capacity",
+        "150 kg of embarkable ground units"
+      ],
+      [
+        "Paint schemes",
+        "Olive, Charcoal, Desert Sand and Ukrainian Woodland"
+      ],
+      [
+        "Availability",
+        "All countries and coalitions"
+      ]
+    ],
+    "notes": [
+      "Close DCS and extract the ZIP. Copy TPG_Droid_TW_12_7_TEXTURE_Ultra_Refined into your active Saved Games/DCS/Mods/tech/ folder. Check that entry.lua is directly inside the mod folder, then restart DCS.",
+      "In Mission Editor, find TPG Droid 12.7 under Ground Units → Armor → IFV. Select Olive, Charcoal, Desert Sand or Ukrainian Woodland from Paint Scheme.",
+      "The Droid and every paint scheme are available to all countries, including CJTF Blue and CJTF Red. Countries can use the Droid in blue, red or neutral coalitions.",
+      "Use normal vehicle waypoints to move the Droid. Its gun engages enemies when its rules of engagement and alarm state permit. Give it a clear firing position; terrain, trees and buildings can block its view or stop its rounds.",
+      "For transport, enable Transportable on the group being carried and assign Embark to transport. Add Embarking at the Droid’s pickup waypoint and Disembarking at the destination. The combined mass of the carried units must stay within 150 kg. This uses DCS’s embarkable-unit system; ordinary static cargo crates are handled separately."
+    ],
+    "history": {
+      "paragraphs": [
+        "The Zmiy Droid 12.7 was developed by Ukrainian companies RoverTech and DevDroid. It combines RoverTech’s Zmiy ground platform with DevDroid’s Wolly 12.7 weapon station and Droid Box control system. The remotely operated vehicle is intended for reconnaissance, position security and fire support without placing its operators beside the weapon.",
+        "It belongs to RoverTech’s wider Zmiy family of ground robots, which includes logistics, mine-clearance and firefighting vehicles. The specifications above describe the TPG mod’s DCS configuration."
+      ],
+      "references": [
+        {
+          "label": "DevDroid: Zmiy Droid 12.7",
+          "url": "https://devdroid.tech/en/news/zmiy-droid-12-7-projshov-kodifikacziyu-ministerstva-oboroni-ukrayini/"
+        },
+        {
+          "label": "RoverTech: Zmiy vehicle family",
+          "url": "https://rovertech.co.ua/en/"
+        }
+      ]
+    },
+    "payloadNotes": [
+      "The Droid uses DCS’s M2HB 12.7 mm machine-gun ammunition. It carries 610 rounds in total, including an additional 102-round spare belt.",
+      "The gun is most useful against exposed personnel and lightly protected targets. Heavy armor requires a heavier weapon."
+    ],
+    "references": [
+      {
+        "label": "Vehicle references: RoverTech",
+        "url": "https://rovertech.co.ua/en/"
+      },
+      {
+        "label": "Vehicle references: DevDroid",
+        "url": "https://devdroid.tech/en/"
+      },
+      {
+        "label": "Woodland paint: AcronixUA’s BTR-4E1 texture, Sketchfab edition by 42manako",
+        "url": "https://sketchfab.com/3d-models/ukrainian-btr-4e1-with-cope-cage-1f30c87b62ae411dae29a1d622fd5063"
+      },
+      {
+        "label": "Woodland texture license: CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      {
+        "label": "Insignia reference: Ukrainian Unmanned Systems Forces",
+        "url": "https://usforces.army/news/demonstruyemo-simvoliku-sil-bezpilotnikh-sistem"
+      },
+      {
+        "label": "Surface details: Poly Haven Rusty Metal 02 (CC0)",
+        "url": "https://polyhaven.com/a/rusty_metal_02"
+      },
+      {
+        "label": "Surface details: Poly Haven Brown Mud Dry (CC0)",
+        "url": "https://polyhaven.com/a/brown_mud_dry"
+      },
+      {
+        "label": "Drive sound: freesound_community on Pixabay, edited for looping",
+        "url": "https://pixabay.com/sound-effects/step48v1-90486/"
+      }
+    ]
   }
 }
