@@ -46,7 +46,7 @@
     "version": "3.1.3",
     "publicVersion": "3.1.3",
     "releaseLabel": "Released",
-    "sourceFilename": "TPG Droid 12.7 v3.1.3.zip",
+    "sourceFilename": "TPG Droid 12.7.zip",
     "image": "/assets/images/droid-01_ukrainian_woodland_front.jpg",
     "imageAlt": "TPG Droid 12.7 in Ukrainian Woodland, front-quarter view in DCS World",
     "imageGallery": [
@@ -77,9 +77,9 @@
     ],
     "github": {
       "tag": "droid-12-7-v3.1.3",
-      "assetName": "TPG.Droid.12.7.v3.1.3.zip",
-      "label": "TPG Droid 12.7 v3.1.3.zip",
-      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/droid-12-7-v3.1.3/TPG.Droid.12.7.v3.1.3.zip"
+      "assetName": "TPG.Droid.12.7.zip",
+      "label": "TPG Droid 12.7.zip",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/droid-12-7-v3.1.3/TPG.Droid.12.7.zip"
     },
     "category": "drones"
   },

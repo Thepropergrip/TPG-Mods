@@ -1306,7 +1306,7 @@
       ]
     ],
     "notes": [
-      "Close DCS and extract the ZIP. Copy TPG_Droid_TW_12_7_TEXTURE_Ultra_Refined into your active Saved Games/DCS/Mods/tech/ folder. Check that entry.lua is directly inside the mod folder, then restart DCS.",
+      "Close DCS and extract the ZIP. Copy TPG Droid 12.7 into your active Saved Games/DCS/Mods/tech/ folder. Check that entry.lua is directly inside the mod folder, then restart DCS.",
       "In Mission Editor, find TPG Droid 12.7 under Ground Units → Armor → IFV. Select Olive, Charcoal, Desert Sand or Ukrainian Woodland from Paint Scheme.",
       "The Droid and every paint scheme are available to all countries, including CJTF Blue and CJTF Red. Countries can use the Droid in blue, red or neutral coalitions.",
       "Use normal vehicle waypoints to move the Droid. Its gun engages enemies when its rules of engagement and alarm state permit. Give it a clear firing position; terrain, trees and buildings can block its view or stop its rounds.",
