@@ -269,12 +269,12 @@
     "id": "12-pounder-cannon",
     "title": "TPG 12 Pounder Cannon",
     "featured": false,
-    "version": "1.3",
+    "version": "1.3-ca-fix",
     "github": {
-      "tag": "12-pounder-cannon-v1.3",
+      "tag": "12-pounder-cannon-v1.3-ca-fix",
       "assetName": "TPG_12_Pounder_Cannon.zip",
       "label": "TPG_12_Pounder_Cannon.zip",
-      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/12-pounder-cannon-v1.3/TPG_12_Pounder_Cannon.zip"
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/12-pounder-cannon-v1.3-ca-fix/TPG_12_Pounder_Cannon.zip"
     },
     "status": "released",
     "statusConfirmed": true,

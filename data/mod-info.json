@@ -191,6 +191,13 @@
     },
     "changelog": [
       {
+        "date": "2026-12-02",
+        "version": "1.3",
+        "items": [
+          "Fixed a crash when players took control through Combined Arms. Updated the cannon’s launcher configuration for compatibility with DCS 2.9.32."
+        ]
+      },
+      {
         "date": "2026-10-16",
         "version": "1.3",
         "items": [
