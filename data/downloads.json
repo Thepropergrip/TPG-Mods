@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-11-29T17:22:14.754Z",
+  "generatedAt": "2026-12-03T00:25:27.071Z",
   "source": "github-release-assets",
   "status": "ok",
   "mods": {
     "zolfaghar": {
-      "currentDownloads": 183,
-      "lifetimeDownloads": 202,
+      "currentDownloads": 192,
+      "lifetimeDownloads": 211,
       "versions": [
         {
           "tag": "zolfaghar-v1.03",
           "assetName": "TPG.Zolfaghar.zip",
-          "downloads": 183,
+          "downloads": 192,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/zolfaghar-v1.03/TPG.Zolfaghar.zip",
           "prerelease": true
         },
@@ -24,52 +24,52 @@
       ]
     },
     "droid-12-7": {
-      "currentDownloads": 0,
-      "lifetimeDownloads": 0,
+      "currentDownloads": 23,
+      "lifetimeDownloads": 23,
       "versions": [
         {
           "tag": "droid-12-7-v3.1.3",
-          "assetName": "TPG.Droid.12.7.v3.1.3.zip",
-          "downloads": 0,
-          "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/droid-12-7-v3.1.3/TPG.Droid.12.7.v3.1.3.zip",
+          "assetName": "TPG.Droid.12.7.zip",
+          "downloads": 23,
+          "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/droid-12-7-v3.1.3/TPG.Droid.12.7.zip",
           "prerelease": false
         }
       ]
     },
     "shahed-238-truck": {
-      "currentDownloads": 165,
-      "lifetimeDownloads": 165,
+      "currentDownloads": 169,
+      "lifetimeDownloads": 169,
       "versions": [
         {
           "tag": "shahed-238-truck-v1.1.6",
           "assetName": "TPG_Shahed238_Truck.zip",
-          "downloads": 165,
+          "downloads": 169,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/shahed-238-truck-v1.1.6/TPG_Shahed238_Truck.zip",
           "prerelease": true
         }
       ]
     },
     "grizzly": {
-      "currentDownloads": 99,
-      "lifetimeDownloads": 99,
+      "currentDownloads": 104,
+      "lifetimeDownloads": 104,
       "versions": [
         {
           "tag": "grizzly-v1.0.23-ready-cell-state",
           "assetName": "TPG.Containerized.SHORAD.zip",
-          "downloads": 99,
+          "downloads": 104,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/grizzly-v1.0.23-ready-cell-state/TPG.Containerized.SHORAD.zip",
           "prerelease": false
         }
       ]
     },
     "shahed-238": {
-      "currentDownloads": 194,
-      "lifetimeDownloads": 204,
+      "currentDownloads": 202,
+      "lifetimeDownloads": 212,
       "versions": [
         {
           "tag": "shahed-238-v1.0.3",
           "assetName": "TPG_Shahed238_Rail.zip",
-          "downloads": 194,
+          "downloads": 202,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/shahed-238-v1.0.3/TPG_Shahed238_Rail.zip",
           "prerelease": false
         },
@@ -90,26 +90,26 @@
       ]
     },
     "v2": {
-      "currentDownloads": 93,
-      "lifetimeDownloads": 93,
+      "currentDownloads": 97,
+      "lifetimeDownloads": 97,
       "versions": [
         {
           "tag": "v2-v1.0",
           "assetName": "TPG.V2.zip",
-          "downloads": 93,
+          "downloads": 97,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/v2-v1.0/TPG.V2.zip",
           "prerelease": false
         }
       ]
     },
     "gustav-rail-gun": {
-      "currentDownloads": 43,
-      "lifetimeDownloads": 43,
+      "currentDownloads": 47,
+      "lifetimeDownloads": 47,
       "versions": [
         {
           "tag": "gustav-rail-gun-v2.2.3",
           "assetName": "TPG.Gustav.Rail.Gun.zip",
-          "downloads": 43,
+          "downloads": 47,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/gustav-rail-gun-v2.2.3/TPG.Gustav.Rail.Gun.zip",
           "prerelease": false
         }
@@ -119,6 +119,13 @@
       "currentDownloads": 40,
       "lifetimeDownloads": 45,
       "versions": [
+        {
+          "tag": "12-pounder-cannon-v1.3-ca-fix",
+          "assetName": "TPG_12_Pounder_Cannon.zip",
+          "downloads": 0,
+          "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/12-pounder-cannon-v1.3-ca-fix/TPG_12_Pounder_Cannon.zip",
+          "prerelease": false
+        },
         {
           "tag": "12-pounder-cannon-v1.3",
           "assetName": "TPG_12_Pounder_Cannon.zip",
@@ -136,39 +143,39 @@
       ]
     },
     "apkws-vshorad": {
-      "currentDownloads": 107,
-      "lifetimeDownloads": 107,
+      "currentDownloads": 111,
+      "lifetimeDownloads": 111,
       "versions": [
         {
           "tag": "apkws-vshorad-v0.1.4",
           "assetName": "TPG.APKWS.VSHORAD.zip",
-          "downloads": 107,
+          "downloads": 111,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/apkws-vshorad-v0.1.4/TPG.APKWS.VSHORAD.zip",
           "prerelease": true
         }
       ]
     },
     "sahin-cuas": {
-      "currentDownloads": 105,
-      "lifetimeDownloads": 105,
+      "currentDownloads": 111,
+      "lifetimeDownloads": 111,
       "versions": [
         {
           "tag": "sahin-cuas-v1.0.34",
           "assetName": "TPG_SAHIN_CUAS.zip",
-          "downloads": 105,
+          "downloads": 111,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/sahin-cuas-v1.0.34/TPG_SAHIN_CUAS.zip",
           "prerelease": true
         }
       ]
     },
     "anduril-rail": {
-      "currentDownloads": 64,
-      "lifetimeDownloads": 92,
+      "currentDownloads": 68,
+      "lifetimeDownloads": 96,
       "versions": [
         {
           "tag": "anduril-rail-v1.0.1",
           "assetName": "TPG_Anduril_Rail.zip",
-          "downloads": 64,
+          "downloads": 68,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/anduril-rail-v1.0.1/TPG_Anduril_Rail.zip",
           "prerelease": true
         },
@@ -182,26 +189,26 @@
       ]
     },
     "fp1-drone": {
-      "currentDownloads": 94,
-      "lifetimeDownloads": 94,
+      "currentDownloads": 99,
+      "lifetimeDownloads": 99,
       "versions": [
         {
           "tag": "fp1-drone-v1.0",
           "assetName": "TPG_FP1_Drone.zip",
-          "downloads": 94,
+          "downloads": 99,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/fp1-drone-v1.0/TPG_FP1_Drone.zip",
           "prerelease": true
         }
       ]
     },
     "t34-calliope": {
-      "currentDownloads": 71,
-      "lifetimeDownloads": 83,
+      "currentDownloads": 72,
+      "lifetimeDownloads": 84,
       "versions": [
         {
           "tag": "t34-calliope-v1.1.9-released-20261025",
           "assetName": "TPG.T34.Calliope.zip",
-          "downloads": 71,
+          "downloads": 72,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/t34-calliope-v1.1.9-released-20261025/TPG.T34.Calliope.zip",
           "prerelease": false
         },
@@ -243,26 +250,26 @@
       ]
     },
     "sea-dragon-r-73": {
-      "currentDownloads": 79,
-      "lifetimeDownloads": 79,
+      "currentDownloads": 87,
+      "lifetimeDownloads": 87,
       "versions": [
         {
           "tag": "sea-dragon-r-73-v1.1",
           "assetName": "TPG_Sea_Dragon_R-73_v1.1.zip",
-          "downloads": 79,
+          "downloads": 87,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/sea-dragon-r-73-v1.1/TPG_Sea_Dragon_R-73_v1.1.zip",
           "prerelease": false
         }
       ]
     },
     "sea-dragon": {
-      "currentDownloads": 78,
-      "lifetimeDownloads": 99,
+      "currentDownloads": 86,
+      "lifetimeDownloads": 107,
       "versions": [
         {
           "tag": "sea-dragon-v1.1",
           "assetName": "TPG_Sea_Dragon_v1.1.zip",
-          "downloads": 78,
+          "downloads": 86,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/sea-dragon-v1.1/TPG_Sea_Dragon_v1.1.zip",
           "prerelease": false
         },
