@@ -116,21 +116,14 @@
       ]
     },
     "12-pounder-cannon": {
-      "currentDownloads": 40,
-      "lifetimeDownloads": 45,
+      "currentDownloads": 0,
+      "lifetimeDownloads": 5,
       "versions": [
         {
           "tag": "12-pounder-cannon-v1.3-ca-fix",
           "assetName": "TPG_12_Pounder_Cannon.zip",
           "downloads": 0,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/12-pounder-cannon-v1.3-ca-fix/TPG_12_Pounder_Cannon.zip",
-          "prerelease": false
-        },
-        {
-          "tag": "12-pounder-cannon-v1.3",
-          "assetName": "TPG_12_Pounder_Cannon.zip",
-          "downloads": 40,
-          "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/12-pounder-cannon-v1.3/TPG_12_Pounder_Cannon.zip",
           "prerelease": false
         },
         {
