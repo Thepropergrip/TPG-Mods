@@ -31,6 +31,8 @@ const detailImages = items => items?.length
 const detailGallery = info => info.detailGallery?.length
   ? `<section class="detail-gallery"><h2>${escapeHtml(info.detailGalleryHeading || 'Model profiles and research')}</h2>${info.detailGalleryIntro ? `<p>${escapeHtml(info.detailGalleryIntro)}</p>` : ''}${detailImages(info.detailGallery)}</section>` : '';
 const extraSections = sections => (sections ?? []).map(section => `<section><h2>${escapeHtml(section.title)}</h2>${(section.paragraphs ?? []).map(text => `<p>${escapeHtml(text)}</p>`).join('')}${detailImages(section.gallery)}</section>`).join('');
+const installation = info => info.installation?.length || info.installationSections?.length
+  ? `<section><h2>Installation</h2>${(info.installation ?? []).map(text => `<p>${escapeHtml(text)}</p>`).join('')}${(info.installationSections ?? []).map(section => `<h3>${escapeHtml(section.title)}</h3>${section.paragraphs.map(text => `<p>${escapeHtml(text)}</p>`).join('')}`).join('')}</section>` : '';
 const links = items => `<ul>${items.map(item => `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.label)}</a></li>`).join('')}</ul>`;
 const history = info => info.history?.paragraphs?.length
   ? `<section><h2>Brief history</h2>${info.history.paragraphs.map(text => `<p>${escapeHtml(text)}</p>`).join('')}${detailImages(info.history.gallery)}${info.history.references?.length ? links(info.history.references) : ''}</section>` : '';
@@ -84,7 +86,7 @@ export function renderDetail(mod, info, launchReady) {
 ${photo(mod, true)}
 ${animation(info.animation)}
 <section><h2>Quick facts</h2>${facts(info)}</section>
-${info.installation?.length ? `<section><h2>Installation</h2>${info.installation.map(text => `<p>${escapeHtml(text)}</p>`).join('')}</section>` : ''}
+${installation(info)}
 <section><h2>Usage notes</h2>${info.notes.map(note => `<p>${escapeHtml(note)}</p>`).join('')}${mod.sourceFilename ? `<p>Package: ${escapeHtml(mod.sourceFilename)}</p>` : ''}</section>
 ${extraSections(info.usageSections)}
 ${history(info)}

@@ -1420,7 +1420,6 @@
       ]
     ],
     "notes": [
-      "Close DCS and copy TPG Boom Cement Truck into your active Saved Games/DCS/Mods/tech/ folder, then restart DCS. All three paint schemes are included inside the mod folder and selected through Paint Scheme in Mission Editor.",
       "Find TPG Boom Cement Truck under Ground Units → Armor in Mission Editor. It is available to all countries, including Insurgents, CJTF Blue and CJTF Red.",
       "Give the truck a normal waypoint route, set Alarm State Red and choose an ROE that permits firing. It follows that route and uses native DCS target detection to initiate its charge when an enemy comes within its short engagement range. The explosion destroys the truck and can damage nearby units.",
       "The 30 m figure is the weapon’s engagement limit. Detection, visibility and AI reaction time affect when it fires. Terrain, buildings and trees can obstruct detection or the route, and normal DCS vehicle avoidance still applies. Check the approach in your mission before relying on it.",
@@ -1524,7 +1523,25 @@
         "date": "2026-12-06",
         "version": "1.1.0",
         "items": [
-          "Made available for download."
+          "Made available for download.",
+          "Added an OvGME-ready download with separate manual and OvGME installation instructions."
+        ]
+      }
+    ],
+    "installation": [
+      "The download is OvGME-ready and also supports manual installation. All three paint schemes are included inside the mod folder and selected through Paint Scheme in Mission Editor. Use the Saved Games folder for your active DCS profile."
+    ],
+    "installationSections": [
+      {
+        "title": "Manual installation",
+        "paragraphs": [
+          "Close DCS and extract TPG_Boom_Cement_Truck_v1.1.0.zip. Open TPG_Boom_Cement_Truck_v1.1.0/Mods/tech in the extracted files and copy TPG Boom Cement Truck into Saved Games/DCS/Mods/tech/. Restart DCS."
+        ]
+      },
+      {
+        "title": "OvGME installation",
+        "paragraphs": [
+          "Close DCS. Place TPG_Boom_Cement_Truck_v1.1.0.zip in your OvGME mods folder. Select an OvGME configuration rooted at your active Saved Games/DCS folder and enable TPG_Boom_Cement_Truck_v1.1.0. Keep the ZIP filename as downloaded, then start DCS."
         ]
       }
     ]

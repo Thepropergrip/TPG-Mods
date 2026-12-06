@@ -538,15 +538,15 @@
     "version": "1.1.0",
     "publicVersion": "1.1.0",
     "releaseLabel": "Released",
-    "sourceFilename": "TPG Boom Cement Truck.zip",
+    "sourceFilename": "TPG_Boom_Cement_Truck_v1.1.0.zip",
     "image": "/assets/images/boom-cement-branded-truck.jpg",
     "imageAlt": "TPG Boom Cement Truck in DCS with the Collateral Concrete Co. branded drum",
     "category": "insurgent",
     "github": {
       "tag": "boom-cement-truck-v1.1.0",
-      "assetName": "TPG.Boom.Cement.Truck.zip",
-      "label": "TPG Boom Cement Truck.zip",
-      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/boom-cement-truck-v1.1.0/TPG.Boom.Cement.Truck.zip"
+      "assetName": "TPG_Boom_Cement_Truck_v1.1.0.zip",
+      "label": "TPG Boom Cement Truck 1.1.0 - OvGME and manual install",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/boom-cement-truck-v1.1.0/TPG_Boom_Cement_Truck_v1.1.0.zip"
     }
   }
 ]
