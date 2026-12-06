@@ -30,6 +30,7 @@ const detailImages = items => items?.length
   ? `<div class="photo-gallery">${items.map(item => `<figure><img class="mod-photo" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.caption)}" loading="lazy" decoding="async">${item.credit ? `<figcaption>${escapeHtml(item.credit)}</figcaption>` : ''}</figure>`).join('')}</div>` : '';
 const detailGallery = info => info.detailGallery?.length
   ? `<section class="detail-gallery"><h2>${escapeHtml(info.detailGalleryHeading || 'Model profiles and research')}</h2>${info.detailGalleryIntro ? `<p>${escapeHtml(info.detailGalleryIntro)}</p>` : ''}${detailImages(info.detailGallery)}</section>` : '';
+const extraSections = sections => (sections ?? []).map(section => `<section><h2>${escapeHtml(section.title)}</h2>${(section.paragraphs ?? []).map(text => `<p>${escapeHtml(text)}</p>`).join('')}${detailImages(section.gallery)}</section>`).join('');
 const links = items => `<ul>${items.map(item => `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.label)}</a></li>`).join('')}</ul>`;
 const history = info => info.history?.paragraphs?.length
   ? `<section><h2>Brief history</h2>${info.history.paragraphs.map(text => `<p>${escapeHtml(text)}</p>`).join('')}${detailImages(info.history.gallery)}${info.history.references?.length ? links(info.history.references) : ''}</section>` : '';
@@ -43,7 +44,7 @@ const changelog = info => info.changelog?.length
   ? `<section class="changelog"><h2>Change Log</h2>${info.changelog.map(entry => `<h3><time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatDate(entry.date))}</time>${entry.version ? ` · Version ${escapeHtml(entry.version)}` : ''}</h3><ul>${entry.items.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`).join('')}</section>` : '';
 
 export function renderCatalog(mods, info, { developmentPreviews = [] } = {}) {
-  const categories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval']];
+  const categories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval'], ['insurgent', 'Insurgent']];
   const entries = mods.filter(mod => mod.statusConfirmed && ['released', 'alpha', 'release-candidate'].includes(mod.status));
   const jumpLinks = categories.filter(([category]) => entries.some(mod => mod.category === category)).map(([category, label]) => `<a class="button" href="#released-${category}">${label}</a>`);
   const navigation = jumpLinks.length ? `<nav class="category-links" aria-labelledby="jump-to-section"><p id="jump-to-section" class="category-links-label">Jump to section</p>${jumpLinks.join('')}</nav>` : '';
@@ -85,8 +86,10 @@ ${animation(info.animation)}
 <section><h2>Quick facts</h2>${facts(info)}</section>
 ${info.installation?.length ? `<section><h2>Installation</h2>${info.installation.map(text => `<p>${escapeHtml(text)}</p>`).join('')}</section>` : ''}
 <section><h2>Usage notes</h2>${info.notes.map(note => `<p>${escapeHtml(note)}</p>`).join('')}${mod.sourceFilename ? `<p>Package: ${escapeHtml(mod.sourceFilename)}</p>` : ''}</section>
+${extraSections(info.usageSections)}
 ${history(info)}
 ${payload(info)}
+${extraSections(info.payloadSections)}
 ${detailGallery(info)}
 ${credits(info)}
 ${changelog(info)}

@@ -23,6 +23,8 @@ test('available mods share Released Mods, including Naval and its quick navigati
     }
   }
   assert.match(html, /href="#released-naval">Naval<\/a>/);
+  assert.match(html, /href="#released-insurgent">Insurgent<\/a>/);
+  assert.match(html, /id="released-insurgent"/);
   assert.match(html, /id="released-naval"/);
   assert.match(html, /<h3 class="category-heading">Naval<\/h3>/);
   const ship = mods.find(m => m.id === 'uss-constitution');

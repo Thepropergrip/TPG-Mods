@@ -1373,5 +1373,160 @@
         "url": "https://pixabay.com/sound-effects/step48v1-90486/"
       }
     ]
+  },
+  "boom-cement-truck": {
+    "type": "Explosive cement mixer truck",
+    "summary": "An explosive concrete mixer for insurgent scenarios in DCS World, with AI operation and player control through Combined Arms. Take the wheel from the cab, with a driver-position gunner station for manual detonation. The truck features a continuously turning drum, animated wheels and steering, three weathered paint schemes and a custom destroyed model.",
+    "facts": [
+      [
+        "Website category",
+        "Insurgent"
+      ],
+      [
+        "Mission Editor",
+        "Ground Units → Armor"
+      ],
+      [
+        "Maximum road speed",
+        "40 knots / 74.1 km/h / 46 mph"
+      ],
+      [
+        "Close-range engagement limit",
+        "30 m"
+      ],
+      [
+        "Explosive payload in DCS",
+        "4,020 lb / approximately 1,823 kg"
+      ],
+      [
+        "Ammunition",
+        "One charge"
+      ],
+      [
+        "Control",
+        "AI / Combined Arms driving and gunner station"
+      ],
+      [
+        "Paint schemes",
+        "Branded (default), White, Blue and Red"
+      ],
+      [
+        "Availability",
+        "All countries and coalitions"
+      ],
+      [
+        "Requirements",
+        "Combined Arms for player control"
+      ]
+    ],
+    "notes": [
+      "Close DCS and copy TPG Boom Cement Truck into your active Saved Games/DCS/Mods/tech/ folder, then restart DCS. All three paint schemes are included inside the mod folder and selected through Paint Scheme in Mission Editor.",
+      "Find TPG Boom Cement Truck under Ground Units → Armor in Mission Editor. It is available to all countries, including Insurgents, CJTF Blue and CJTF Red.",
+      "Give the truck a normal waypoint route, set Alarm State Red and choose an ROE that permits firing. It follows that route and uses native DCS target detection to initiate its charge when an enemy comes within its short engagement range. The explosion destroys the truck and can damage nearby units.",
+      "The 30 m figure is the weapon’s engagement limit. Detection, visibility and AI reaction time affect when it fires. Terrain, buildings and trees can obstruct detection or the route, and normal DCS vehicle avoidance still applies. Check the approach in your mission before relying on it.",
+      "The truck works through DCS’s normal vehicle and weapon systems. It requires no separate mission script, hook or DLL.",
+      "Branded is the default finish, with Collateral Concrete Co. lettering that rotates with the drum. White keeps the weathered truck unbranded. Blue and Red pairs a sun-faded blue drum with chalky brick-red bodywork and rims.",
+      "All six wheel assemblies roll and the front wheels steer through corners. The mixer drum turns continuously at 2 RPM while parked or moving, completing one revolution every 30 seconds. The model has separate glass, lamp-lens and tire materials, collision geometry and infrared textures."
+    ],
+    "history": {
+      "paragraphs": [
+        "Civilian vehicles converted into explosive weapons have appeared in insurgent and terrorist attacks for decades. The truck bombing of the U.S. Marine barracks in Beirut on October 23, 1983, was a major example of their use against military forces.",
+        "On August 19, 2003, a truck bomb struck the Canal Hotel in Baghdad, which housed the United Nations headquarters in Iraq. The attack killed 22 people, including the UN’s senior representative, Sérgio Vieira de Mello, and wounded more than 150.",
+        "On October 14, 2017, a truck bomb exploded in central Mogadishu, Somalia. A joint UNSOM and UN Human Rights Office report recorded more than 500 people killed and hundreds seriously injured, illustrating the devastating civilian consequences of these attacks.",
+        "TPG’s cement truck brings this type of threat into DCS through a weathered commercial mixer, its fictional Collateral Concrete Co. branding and a single-use explosive payload."
+      ],
+      "references": [
+        {
+          "label": "Naval History and Heritage Command — Beirut, 1983",
+          "url": "https://www.history.navy.mil/today-in-history/october-23.html"
+        },
+        {
+          "label": "United Nations — Report on the August 19, 2003 attack",
+          "url": "https://static.un.org/Depts/oip/background/latest/sgstatement031205.html"
+        },
+        {
+          "label": "UNSOM / OHCHR — Protection of civilians in Somalia, 2017",
+          "url": "https://unsom.unmissions.org/sites/default/files/ohchr_somalia_infographic_0.pdf"
+        }
+      ]
+    },
+    "payloadNotes": [
+      "The truck carries one internal high-explosive charge. Its current explosive payload setting in DCS is approximately 1,823 kg (4,020 lb). The charge is expended in one detonation, destroying the carrier.",
+      "Nearby damage depends on the target and DCS’s damage model."
+    ],
+    "detailGalleryHeading": "Paint scheme and wreck",
+    "detailGalleryIntro": "The destroyed model leaves a mangled chassis, a partly detached axle and a separate bare wheel rim. Large flames and dark smoke rise from the wreck.",
+    "detailGallery": [
+      {
+        "image": "/assets/images/boom-cement-blue-red-truck.jpg",
+        "caption": "Blue and Red cement truck on a town road in DCS"
+      },
+      {
+        "image": "/assets/images/boom-cement-wreck.jpg",
+        "caption": "Custom cement truck wreck, damaged chassis and detached bare wheel rim in DCS"
+      }
+    ],
+    "credits": [
+      "DCS conversion, integration and custom additions by TPG.",
+      "Original cement truck model and textures by 3dartistrahul. Barrel models and textures by dancingbear5601."
+    ],
+    "references": [
+      {
+        "label": "3dartistrahul — Cement Truck on CGTrader",
+        "url": "https://www.cgtrader.com/free-3d-models/scanned/various/cement-truck-e516e0c5-dd89-4b18-b02d-04f49e18ac5e"
+      },
+      {
+        "label": "dancingbear5601 — Rusty Oil Drum on CGTrader",
+        "url": "https://www.cgtrader.com/free-3d-models/industrial/other/rusty-oil-drum-99b58b3a-282d-40b3-8888-b1e2f98aeb18"
+      }
+    ],
+    "usageSections": [
+      {
+        "title": "Inside the mixer drum",
+        "paragraphs": [
+          "Six weathered barrels sit low inside the mixer. Each turns on its own axis as the drum rotates, making the barrels look as though they are being rolled by the mixer."
+        ],
+        "gallery": [
+          {
+            "image": "/assets/images/boom-cement-barrels-detail.jpg",
+            "caption": "Close-up through the mixer’s rear opening, showing weathered red barrels inside the blue drum"
+          }
+        ]
+      },
+      {
+        "title": "Combined Arms control",
+        "paragraphs": [
+          "Drive the truck yourself with Combined Arms. Enable vehicle control in the mission or server, take a Combined Arms role for the truck’s coalition, then select the truck on the F10 map and take control.",
+          "Press F1 to enter Gunner Role. The gunner station uses the driver’s camera position so driving and firing controls are available from the same cab view. With the default bindings, Space fires the single charge."
+        ],
+        "gallery": [
+          {
+            "image": "/assets/images/boom-cement-driver-view.jpg",
+            "caption": "Player-controlled view from the cement truck cab in DCS Combined Arms, facing a fortified position"
+          }
+        ]
+      }
+    ],
+    "payloadSections": [
+      {
+        "title": "Detonation in DCS",
+        "gallery": [
+          {
+            "image": "/assets/images/boom-cement-detonation.jpg",
+            "caption": "Overhead DCS screenshot of the truck’s explosion beside a fortified compound"
+          }
+        ]
+      }
+    ],
+    "releaseDate": "2026-12-06",
+    "changelog": [
+      {
+        "date": "2026-12-06",
+        "version": "1.1.0",
+        "items": [
+          "Made available for download."
+        ]
+      }
+    ]
   }
 }
