@@ -45,7 +45,7 @@ const credits = info => info.credits?.length || info.references?.length
 const changelog = info => info.changelog?.length
   ? `<section class="changelog"><h2>Change Log</h2>${info.changelog.map(entry => `<h3><time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatDate(entry.date))}</time>${entry.version ? ` · Version ${escapeHtml(entry.version)}` : ''}</h3><ul>${entry.items.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`).join('')}</section>` : '';
 
-export function renderCatalog(mods, info, { developmentPreviews = [] } = {}) {
+export function renderCatalog(mods, info) {
   const categories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval'], ['insurgent', 'Insurgent']];
   const entries = mods.filter(mod => mod.statusConfirmed && ['released', 'alpha', 'release-candidate'].includes(mod.status));
   const jumpLinks = categories.filter(([category]) => entries.some(mod => mod.category === category)).map(([category, label]) => `<a class="button" href="#released-${category}">${label}</a>`);
@@ -60,15 +60,27 @@ export function renderCatalog(mods, info, { developmentPreviews = [] } = {}) {
     return items.length ? `<div class="catalog-category" id="released-${category}"><div class="category-band"><h3 class="category-heading">${label}</h3><span class="category-count">${items.length} ${items.length === 1 ? 'mod' : 'mods'}</span></div>${cards(items)}</div>` : '';
   }).join('') + (entries.some(mod => !mod.category) ? cards(entries.filter(mod => !mod.category)) : '');
   const released = entries.length ? `<section id="released-mods" aria-labelledby="released-mods-title"><h2 id="released-mods-title" class="release-heading">Released Mods</h2>${content}</section>` : '';
-  const development = mods.filter(mod => mod.statusConfirmed && mod.status === 'under-development');
-  const developmentCards = development.map((_, index) => {
-    const preview = developmentPreviews[index];
-    if (preview === null) return '';
-    if (!preview) return '<article class="development-placeholder"><div class="photo-placeholder">Photo Coming Soon</div></article>';
-    return `<article class="development-placeholder development-preview${preview.blurred ? ' development-preview-blurred' : ''}">${photo(preview)}</article>`;
+  return navigation + released;
+}
+
+const liveryActions = (livery, quick = false) => `<div class="actions">${download(livery)}${quick ? `<button class="button" type="button" data-quick-look="${escapeHtml(livery.id)}" aria-haspopup="dialog">Quick Look</button>` : ''}</div>`;
+
+export function renderLiveries(liveries) {
+  if (!liveries.length) return '';
+  const aircraft = [...new Set(liveries.map(livery => livery.aircraft))];
+  const categories = aircraft.map(type => {
+    const cards = liveries.filter(livery => livery.aircraft === type).map(livery =>
+      `<article>${photo(livery)}<h4>${escapeHtml(livery.title)}</h4>${liveryActions(livery, true)}</article>`
+    ).join('');
+    return `<div class="catalog-category"><div class="category-band"><h3 class="category-heading">${escapeHtml(type)}</h3></div><div class="catalog">${cards}</div></div>`;
   }).join('');
-  const previews = developmentCards ? `<section><h2>Under Development</h2><div class="catalog">${developmentCards}</div></section>` : '';
-  return navigation + released + previews;
+  return `<section id="liveries" aria-labelledby="liveries-title"><h2 id="liveries-title" class="release-heading">Livery</h2>${categories}</section>`;
+}
+
+export function renderLiveryQuickLooks(liveries) {
+  return liveries.map(livery =>
+    `<template id="quick-${escapeHtml(livery.id)}"><p class="kicker">${escapeHtml(livery.aircraft)} Livery</p><h2 id="quick-title-${escapeHtml(livery.id)}">${escapeHtml(livery.title)}</h2><p>${escapeHtml(livery.quickLookNote)}</p>${photo(livery, true)}${liveryActions(livery)}</template>`
+  ).join('\n');
 }
 
 export function renderQuickLooks(mods, info) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aggregate } from '../scripts/stats.mjs';
 import { validateMods, validateVersion } from '../scripts/lib.mjs';
-import { renderCatalog, renderQuickLooks, renderDetail } from '../scripts/render.mjs';
+import { renderCatalog, renderQuickLooks, renderDetail, renderLiveries, renderLiveryQuickLooks } from '../scripts/render.mjs';
 import { readFileSync } from 'node:fs';
 
 test('available mods share Released Mods, including Naval and its quick navigation', () => {
@@ -94,8 +94,7 @@ test('legacy release metadata does not split the public catalog or add candidate
 test('development names and actions cannot appear in the catalog or Quick Look templates', () => {
   const mod = { id: 'secret-project', title: 'Unannounced name', status: 'under-development', statusConfirmed: true, image: '/assets/images/secret-project.png' };
   const catalog = renderCatalog([mod], {});
-  assert.match(catalog, /Under Development/);
-  assert.match(catalog, /Photo Coming Soon/);
+  assert.equal(catalog, '');
   assert.doesNotMatch(catalog, /Unannounced name|secret-project|<a\b|<button\b|<h3\b/);
   assert.equal(renderQuickLooks([mod], {}), '');
 });
@@ -112,12 +111,29 @@ test('supplied photos appear in released and alpha cards, Quick Look and detail 
   }
 });
 
-test('a single anonymous development preview cannot expose development names or actions', () => {
+test('retired development previews stay out of the catalog', () => {
   const mods = ['secret-one', 'secret-two'].map(id => ({ id, title: 'Unannounced name', status: 'under-development', statusConfirmed: true }));
   const html = renderCatalog(mods, {}, { developmentPreviews: [{ image: '/assets/images/development-preview.png', imageAlt: 'Work in progress preview' }] });
-  assert.equal((html.match(/development-preview\.png/g) || []).length, 1);
-  assert.equal((html.match(/Photo Coming Soon/g) || []).length, 1);
-  assert.doesNotMatch(html, /secret-one|secret-two|Unannounced|<a\b|<button\b|<h3\b/);
+  assert.equal(html, '');
+});
+
+test('liveries provide a photo gallery and download without a More Info action', () => {
+  const liveries = JSON.parse(readFileSync(new URL('../data/liveries.json', import.meta.url), 'utf8'));
+  const catalog = renderLiveries(liveries);
+  const quick = renderLiveryQuickLooks(liveries);
+  assert.match(catalog, /id="liveries"/);
+  assert.match(catalog, />Livery<\/h2>/);
+  assert.match(catalog, />F18c<\/h3>/);
+  assert.match(catalog, /<button[^>]+data-quick-look="f18c-wrapped"/);
+  assert.doesNotMatch(catalog + quick, /More Info|\/mods\/f18c-wrapped/);
+  assert.match(quick, /helmet has a different custom wrapping pattern/);
+  assert.match(quick, /Santa flight suit/);
+  assert.deepEqual([...quick.matchAll(/src="([^"]+)"/g)].map(match => match[1]), [
+    liveries[0].image, ...liveries[0].imageGallery.map(item => item.image),
+  ]);
+  assert.equal((quick.match(/<img /g) || []).length, 6);
+  assert.ok(catalog.includes(liveries[0].github.downloadUrl));
+  assert.ok(quick.includes(liveries[0].github.downloadUrl));
 });
 
 test('public version labels are independent of the package version and existing download URL', () => {

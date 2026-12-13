@@ -10,21 +10,5 @@
     "outputDirectory": "dist",
     "deploymentMode": "git-integration"
   },
-  "launchReady": false,
-  "developmentPreviews": [
-    {
-      "image": "/assets/images/development-preview.png",
-      "imageAlt": "Work in progress preview"
-    },
-    null,
-    {
-      "image": "/assets/images/development-preview-3.png",
-      "imageAlt": "Work in progress preview",
-      "blurred": true
-    },
-    {
-      "image": "/assets/images/development-preview-4-hangar.png",
-      "imageAlt": "Work in progress preview"
-    }
-  ]
+  "launchReady": false
 }

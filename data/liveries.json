@@ -1,0 +1,38 @@
+[
+  {
+    "id": "f18c-wrapped",
+    "title": "TPG F18c Wrapped",
+    "aircraft": "F18c",
+    "quickLookNote": "The pilot helmet has a different custom wrapping pattern, paired with a red-and-white Santa flight suit.",
+    "image": "/assets/images/f18c-wrapped-flight.png",
+    "imageAlt": "TPG F18c Wrapped with matching fuel tanks over a snowy landscape in DCS World",
+    "imageGallery": [
+      {
+        "image": "/assets/images/f18c-wrapped-side.png",
+        "caption": "Side view of the wrapped Hornet and fuel tank"
+      },
+      {
+        "image": "/assets/images/f18c-wrapped-low-flight.png",
+        "caption": "TPG F18c Wrapped flying low over a snowy town"
+      },
+      {
+        "image": "/assets/images/f18c-wrapped-overhead.png",
+        "caption": "Overhead view of the wrapping pattern across the wings and fuselage"
+      },
+      {
+        "image": "/assets/images/f18c-wrapped-santa-suit.png",
+        "caption": "Red-and-white Santa flight suit from inside the cockpit"
+      },
+      {
+        "image": "/assets/images/f18c-wrapped-helmet.png",
+        "caption": "Pilot wearing the different custom helmet wrapping pattern and Santa flight suit"
+      }
+    ],
+    "github": {
+      "tag": "f18c-wrapped-2026-12-13",
+      "assetName": "TPG.F18c.Wrapped.zip",
+      "label": "TPG F18c Wrapped.zip",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/f18c-wrapped-2026-12-13/TPG.F18c.Wrapped.zip"
+    }
+  }
+]
