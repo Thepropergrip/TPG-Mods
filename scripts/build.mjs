@@ -41,7 +41,7 @@ for (const mod of publicMods) {
   await writeFile(at('dist/mods', mod.id, 'index.html'), withFooter(renderDetail(mod, info[mod.id], config.launchReady).replace('<body>', `<body>${renderTopbar()}`)));
 }
 const index = await readFile(at('dist/index.html'), 'utf8');
-await writeFile(at('dist/index.html'), withFooter(index.replace('<body>', `<body>${renderTopbar()}`).replace('<!-- MOD_CATALOG -->', renderCatalog(mods, info) + renderLiveries(liveries)).replace('<!-- QUICK_LOOK_TEMPLATES -->', renderQuickLooks(mods, info) + renderLiveryQuickLooks(liveries))));
+await writeFile(at('dist/index.html'), withFooter(index.replace('<body>', `<body>${renderTopbar()}`).replace('<!-- MOD_CATALOG -->', renderCatalog(mods, info, { liveries }) + renderLiveries(liveries)).replace('<!-- QUICK_LOOK_TEMPLATES -->', renderQuickLooks(mods, info) + renderLiveryQuickLooks(liveries))));
 await writeJson(at('dist/data/mods.json'), publicMods.map(({ publicVersion, ...mod }) => ({ ...mod, version: publicVersion ?? mod.version })));
 await writeJson(at('dist/data/downloads.json'), await loadStats(config));
 console.log('Built dist/. Visitor design can replace site/ later.');

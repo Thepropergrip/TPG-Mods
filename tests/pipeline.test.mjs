@@ -122,7 +122,9 @@ test('liveries provide a photo gallery and download without a More Info action',
   const catalog = renderLiveries(liveries);
   const quick = renderLiveryQuickLooks(liveries);
   assert.match(catalog, /id="liveries"/);
-  assert.match(catalog, />Livery<\/h2>/);
+  assert.match(catalog, />Liveries<\/h2>/);
+  assert.match(renderCatalog([], {}, { liveries }), /<a class="button" href="#liveries">Liveries<\/a>/);
+  assert.doesNotMatch(renderCatalog([], {}, { liveries: [] }), /href="#liveries"/);
   assert.match(catalog, />F18c<\/h3>/);
   assert.match(catalog, /<button[^>]+data-quick-look="f18c-wrapped"/);
   assert.doesNotMatch(catalog + quick, /More Info|\/mods\/f18c-wrapped/);

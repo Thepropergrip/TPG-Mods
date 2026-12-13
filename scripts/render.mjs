@@ -45,10 +45,11 @@ const credits = info => info.credits?.length || info.references?.length
 const changelog = info => info.changelog?.length
   ? `<section class="changelog"><h2>Change Log</h2>${info.changelog.map(entry => `<h3><time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatDate(entry.date))}</time>${entry.version ? ` · Version ${escapeHtml(entry.version)}` : ''}</h3><ul>${entry.items.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`).join('')}</section>` : '';
 
-export function renderCatalog(mods, info) {
+export function renderCatalog(mods, info, { liveries = [] } = {}) {
   const categories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval'], ['insurgent', 'Insurgent']];
   const entries = mods.filter(mod => mod.statusConfirmed && ['released', 'alpha', 'release-candidate'].includes(mod.status));
   const jumpLinks = categories.filter(([category]) => entries.some(mod => mod.category === category)).map(([category, label]) => `<a class="button" href="#released-${category}">${label}</a>`);
+  if (liveries.length) jumpLinks.push('<a class="button" href="#liveries">Liveries</a>');
   const navigation = jumpLinks.length ? `<nav class="category-links" aria-labelledby="jump-to-section"><p id="jump-to-section" class="category-links-label">Jump to section</p>${jumpLinks.join('')}</nav>` : '';
   const cards = items => `<div class="catalog">${items.map(mod => {
     const details = info[mod.id];
@@ -74,7 +75,7 @@ export function renderLiveries(liveries) {
     ).join('');
     return `<div class="catalog-category"><div class="category-band"><h3 class="category-heading">${escapeHtml(type)}</h3></div><div class="catalog">${cards}</div></div>`;
   }).join('');
-  return `<section id="liveries" aria-labelledby="liveries-title"><h2 id="liveries-title" class="release-heading">Livery</h2>${categories}</section>`;
+  return `<section id="liveries" aria-labelledby="liveries-title"><h2 id="liveries-title" class="release-heading">Liveries</h2>${categories}</section>`;
 }
 
 export function renderLiveryQuickLooks(liveries) {
