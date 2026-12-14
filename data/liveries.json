@@ -34,5 +34,47 @@
       "label": "TPG F18c Wrapped.zip",
       "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/f18c-wrapped-2026-12-13/TPG.F18c.Wrapped.zip"
     }
+  },
+  {
+    "id": "f18-midnight",
+    "title": "TPG FA18c Midnight Blue Gray",
+    "aircraft": "F18c",
+    "image": "/assets/images/f18-midnight-afterburner.png",
+    "imageAlt": "TPG FA18c Midnight Blue Gray banking in afterburner over the sea in DCS World",
+    "imageGallery": [
+      {
+        "image": "/assets/images/f18-midnight-overhead.png",
+        "caption": "Overhead view of Midnight Blue Gray over the desert"
+      },
+      {
+        "image": "/assets/images/f18-midnight-nose.png",
+        "caption": "Close view of the Midnight Blue Gray nose and cockpit"
+      }
+    ],
+    "github": {
+      "tag": "livery-f18-midnight-2026-12-14",
+      "assetName": "TPG.FA18c.Midnight.Blue.Gray.zip",
+      "label": "TPG FA18c Midnight Blue Gray.zip",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/livery-f18-midnight-2026-12-14/TPG.FA18c.Midnight.Blue.Gray.zip"
+    }
+  },
+  {
+    "id": "f18-quicksand",
+    "title": "TPG FA18c Quicksand",
+    "aircraft": "F18c",
+    "image": "/assets/images/f18-quicksand-tanks.png",
+    "imageAlt": "TPG FA18c Quicksand banking with three matching external fuel tanks in DCS World",
+    "imageGallery": [
+      {
+        "image": "/assets/images/f18-quicksand-rear.png",
+        "caption": "Rear-quarter view of Quicksand showing the tail and upper surfaces"
+      }
+    ],
+    "github": {
+      "tag": "livery-f18-quicksand-2026-12-14",
+      "assetName": "TPG.FA18c.Quicksand.zip",
+      "label": "TPG FA18c Quicksand.zip",
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/livery-f18-quicksand-2026-12-14/TPG.FA18c.Quicksand.zip"
+    }
   }
 ]

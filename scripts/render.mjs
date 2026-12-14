@@ -80,7 +80,7 @@ export function renderLiveries(liveries) {
 
 export function renderLiveryQuickLooks(liveries) {
   return liveries.map(livery =>
-    `<template id="quick-${escapeHtml(livery.id)}"><p class="kicker">${escapeHtml(livery.aircraft)} Livery</p><h2 id="quick-title-${escapeHtml(livery.id)}">${escapeHtml(livery.title)}</h2><p>${escapeHtml(livery.quickLookNote)}</p>${photo(livery, true)}${liveryActions(livery)}</template>`
+    `<template id="quick-${escapeHtml(livery.id)}"><p class="kicker">${escapeHtml(livery.aircraft)} Livery</p><h2 id="quick-title-${escapeHtml(livery.id)}">${escapeHtml(livery.title)}</h2>${livery.quickLookNote ? `<p>${escapeHtml(livery.quickLookNote)}</p>` : ''}${photo(livery, true)}${liveryActions(livery)}</template>`
   ).join('\n');
 }
 

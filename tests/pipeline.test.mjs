@@ -119,8 +119,12 @@ test('retired development previews stay out of the catalog', () => {
 
 test('liveries provide a photo gallery and download without a More Info action', () => {
   const liveries = JSON.parse(readFileSync(new URL('../data/liveries.json', import.meta.url), 'utf8'));
-  const catalog = renderLiveries(liveries);
-  const quick = renderLiveryQuickLooks(liveries);
+  for (const id of ['f18c-wrapped', 'f18-midnight', 'f18-quicksand']) {
+    assert.ok(liveries.some(livery => livery.id === id));
+  }
+  const wrapped = liveries.filter(livery => livery.id === 'f18c-wrapped');
+  const catalog = renderLiveries(wrapped);
+  const quick = renderLiveryQuickLooks(wrapped);
   assert.match(catalog, /id="liveries"/);
   assert.match(catalog, />Liveries<\/h2>/);
   assert.match(renderCatalog([], {}, { liveries }), /<a class="button" href="#liveries">Liveries<\/a>/);
@@ -136,6 +140,18 @@ test('liveries provide a photo gallery and download without a More Info action',
   assert.equal((quick.match(/<img /g) || []).length, 6);
   assert.ok(catalog.includes(liveries[0].github.downloadUrl));
   assert.ok(quick.includes(liveries[0].github.downloadUrl));
+  for (const livery of liveries.filter(item => ['f18-midnight', 'f18-quicksand'].includes(item.id))) {
+    const card = renderLiveries([livery]);
+    const gallery = renderLiveryQuickLooks([livery]);
+    assert.match(card, /Download Now/);
+    assert.match(card, /Quick Look/);
+    assert.doesNotMatch(card + gallery, /More Info|undefined|Santa|\/liveries\//);
+    assert.deepEqual([...gallery.matchAll(/src="([^"]+)"/g)].map(match => match[1]), [
+      livery.image, ...livery.imageGallery.map(item => item.image),
+    ]);
+    assert.ok(card.includes(livery.github.downloadUrl));
+    assert.ok(gallery.includes(livery.github.downloadUrl));
+  }
 });
 
 test('public version labels are independent of the package version and existing download URL', () => {
