@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-14T18:56:15.879Z",
+  "generatedAt": "2026-12-15T23:18:00.618Z",
   "source": "github-release-assets",
   "status": "ok",
   "mods": {
     "zolfaghar": {
-      "currentDownloads": 212,
-      "lifetimeDownloads": 231,
+      "currentDownloads": 213,
+      "lifetimeDownloads": 232,
       "versions": [
         {
           "tag": "zolfaghar-v1.03",
           "assetName": "TPG.Zolfaghar.zip",
-          "downloads": 212,
+          "downloads": 213,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/zolfaghar-v1.03/TPG.Zolfaghar.zip",
           "prerelease": true
         },
@@ -37,13 +37,13 @@
       ]
     },
     "shahed-238-truck": {
-      "currentDownloads": 188,
-      "lifetimeDownloads": 188,
+      "currentDownloads": 191,
+      "lifetimeDownloads": 191,
       "versions": [
         {
           "tag": "shahed-238-truck-v1.1.6",
           "assetName": "TPG_Shahed238_Truck.zip",
-          "downloads": 188,
+          "downloads": 191,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/shahed-238-truck-v1.1.6/TPG_Shahed238_Truck.zip",
           "prerelease": true
         }
@@ -63,13 +63,13 @@
       ]
     },
     "shahed-238": {
-      "currentDownloads": 227,
-      "lifetimeDownloads": 237,
+      "currentDownloads": 228,
+      "lifetimeDownloads": 238,
       "versions": [
         {
           "tag": "shahed-238-v1.0.3",
           "assetName": "TPG_Shahed238_Rail.zip",
-          "downloads": 227,
+          "downloads": 228,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/shahed-238-v1.0.3/TPG_Shahed238_Rail.zip",
           "prerelease": false
         },
@@ -90,13 +90,13 @@
       ]
     },
     "v2": {
-      "currentDownloads": 106,
-      "lifetimeDownloads": 106,
+      "currentDownloads": 107,
+      "lifetimeDownloads": 107,
       "versions": [
         {
           "tag": "v2-v1.0",
           "assetName": "TPG.V2.zip",
-          "downloads": 106,
+          "downloads": 107,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/v2-v1.0/TPG.V2.zip",
           "prerelease": false
         }
@@ -162,13 +162,13 @@
       ]
     },
     "anduril-rail": {
-      "currentDownloads": 83,
-      "lifetimeDownloads": 111,
+      "currentDownloads": 84,
+      "lifetimeDownloads": 112,
       "versions": [
         {
           "tag": "anduril-rail-v1.0.1",
           "assetName": "TPG_Anduril_Rail.zip",
-          "downloads": 83,
+          "downloads": 84,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/anduril-rail-v1.0.1/TPG_Anduril_Rail.zip",
           "prerelease": true
         },
@@ -182,13 +182,13 @@
       ]
     },
     "fp1-drone": {
-      "currentDownloads": 114,
-      "lifetimeDownloads": 114,
+      "currentDownloads": 116,
+      "lifetimeDownloads": 116,
       "versions": [
         {
           "tag": "fp1-drone-v1.0",
           "assetName": "TPG_FP1_Drone.zip",
-          "downloads": 114,
+          "downloads": 116,
           "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/fp1-drone-v1.0/TPG_FP1_Drone.zip",
           "prerelease": true
         }
