@@ -38,7 +38,7 @@ The handoff document was read at `D:/DCS Downloads/CODEX_START_HERE.md`. Its ref
 
 - The signup background follows the image selected in Kit. Preserve it when editing signup copy; the website adds a dark overlay and white text without replacing the native image. Retain the yellow Subscribe button.
 
-- The main catalog uses up to 1,800 px on wide screens. The bottom signup box is centered and capped at 576 px (20% narrower than its previous 720 px), with reduced type and spacing. Remove the extra Email updates heading and weekly-frequency paragraph above the box.
+- December 17, 2026 responsive update: the main catalog and header share a 1,440 px maximum width. The desktop introduction and category links sit beside the three YouTube Shorts; tablet layouts stack these sections, and phones use a swipeable video row with a visible cue. Keep the selected bracket-style Testing Portal link last, after Email us, and retain all existing content. Public stylesheets use a content hash so a refresh loads the matching layout. The bottom signup box remains centered and capped at 576 px, with reduced type and spacing. Remove the extra Email updates heading and weekly-frequency paragraph above the box.
 - Signup copy: Sign Up For Mod Announcements; New releases, alpha candidates, bug fixes and feature enhancements.; NO sales, once per week at maximum. The scoped module preserves native Kit subscription handling.
 
 - Catalog sections share the same responsive column widths: four on wide screens, then three, two and one as space narrows. A section with fewer items fills columns from the left; two Alpha cards must have the same width as Released cards, without stretching across the whole row. Images retain their natural proportions.

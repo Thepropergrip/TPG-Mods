@@ -45,18 +45,24 @@ const credits = info => info.credits?.length || info.references?.length
 const changelog = info => info.changelog?.length
   ? `<section class="changelog"><h2>Change Log</h2>${info.changelog.map(entry => `<h3><time datetime="${escapeHtml(entry.date)}">${escapeHtml(formatDate(entry.date))}</time>${entry.version ? ` · Version ${escapeHtml(entry.version)}` : ''}</h3><ul>${entry.items.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>`).join('')}</section>` : '';
 
-export function renderCatalog(mods, info, { liveries = [] } = {}) {
-  const categories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval'], ['insurgent', 'Insurgent']];
+const catalogCategories = [['ballistic-missiles', 'Ballistic Missiles'], ['artillery', 'Artillery'], ['drones', 'Drones'], ['sam-shorad', 'SAM/SHORAD'], ['naval', 'Naval'], ['insurgent', 'Insurgent']];
+
+export function renderCategoryNavigation(mods, liveries = []) {
   const entries = mods.filter(mod => mod.statusConfirmed && ['released', 'alpha', 'release-candidate'].includes(mod.status));
-  const jumpLinks = categories.filter(([category]) => entries.some(mod => mod.category === category)).map(([category, label]) => `<a class="button" href="#released-${category}">${label}</a>`);
+  const jumpLinks = catalogCategories.filter(([category]) => entries.some(mod => mod.category === category)).map(([category, label]) => `<a class="button" href="#released-${category}">${label}</a>`);
   if (liveries.length) jumpLinks.push('<a class="button" href="#liveries">Liveries</a>');
-  const navigation = jumpLinks.length ? `<nav class="category-links" aria-labelledby="jump-to-section"><p id="jump-to-section" class="category-links-label">Jump to section</p>${jumpLinks.join('')}</nav>` : '';
+  return jumpLinks.length ? `<nav class="category-links" aria-labelledby="jump-to-section"><p id="jump-to-section" class="category-links-label">Jump to section</p>${jumpLinks.join('')}</nav>` : '';
+}
+
+export function renderCatalog(mods, info, { liveries = [], includeNavigation = true } = {}) {
+  const entries = mods.filter(mod => mod.statusConfirmed && ['released', 'alpha', 'release-candidate'].includes(mod.status));
+  const navigation = includeNavigation ? renderCategoryNavigation(mods, liveries) : '';
   const cards = items => `<div class="catalog">${items.map(mod => {
     const details = info[mod.id];
     const titleTag = mod.category ? 'h4' : 'h3';
     return `<article>${photo(mod)}<${titleTag}>${modTitle(mod)}</${titleTag}><p class="card-summary">${escapeHtml(details.summary)}</p>${releaseMetadata(mod, details)}${actions(mod, true)}</article>`;
   }).join('')}</div>`;
-  const content = categories.map(([category, label]) => {
+  const content = catalogCategories.map(([category, label]) => {
     const items = entries.filter(mod => mod.category === category);
     return items.length ? `<div class="catalog-category" id="released-${category}"><div class="category-band"><h3 class="category-heading">${label}</h3><span class="category-count">${items.length} ${items.length === 1 ? 'mod' : 'mods'}</span></div>${cards(items)}</div>` : '';
   }).join('') + (entries.some(mod => !mod.category) ? cards(entries.filter(mod => !mod.category)) : '');

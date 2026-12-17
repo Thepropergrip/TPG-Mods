@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { at, project, readJson, writeJson } from './lib.mjs';
 import { check } from './check.mjs';
 import { loadStats } from './stats.mjs';
-import { renderCatalog, renderQuickLooks, renderDetail, renderLiveries, renderLiveryQuickLooks } from './render.mjs';
+import { renderCatalog, renderCategoryNavigation, renderQuickLooks, renderDetail, renderLiveries, renderLiveryQuickLooks } from './render.mjs';
+const siteStyleBuild = createHash('sha256').update(await readFile(at('site/assets/site.css'))).digest('hex').slice(0, 16);
 function renderTopbar() {
   return `<header class="topbar">
   <nav class="topbar-inner" aria-label="Main navigation">
@@ -19,7 +20,7 @@ function renderTopbar() {
 }
 
 function withFooter(html) {
-  return html.replace('</body>', '<footer class="site-footer"><p>TPG Mods is an independent project and is not affiliated with, endorsed by, or sponsored by Eagle Dynamics or any other company represented in these mods. DCS World (Digital Combat Simulator) and all other third-party names, logos, and trademarks belong to their respective owners.</p></footer></body>');
+  return html.replace('href="/assets/site.css"', `href="/assets/site.css?build=${siteStyleBuild}"`).replace('</body>', '<footer class="site-footer"><p>TPG Mods is an independent project and is not affiliated with, endorsed by, or sponsored by Eagle Dynamics or any other company represented in these mods. DCS World (Digital Combat Simulator) and all other third-party names, logos, and trademarks belong to their respective owners.</p></footer></body>');
 }
 
 await check();
@@ -54,7 +55,7 @@ for (const mod of publicMods) {
   await writeFile(at('dist/mods', mod.id, 'index.html'), withFooter(renderDetail(mod, info[mod.id], config.launchReady).replace('<body>', `<body>${renderTopbar()}`)));
 }
 const index = await readFile(at('dist/index.html'), 'utf8');
-await writeFile(at('dist/index.html'), withFooter(index.replace('<body>', `<body>${renderTopbar()}`).replace('<!-- MOD_CATALOG -->', renderCatalog(mods, info, { liveries }) + renderLiveries(liveries)).replace('<!-- QUICK_LOOK_TEMPLATES -->', renderQuickLooks(mods, info) + renderLiveryQuickLooks(liveries))));
+await writeFile(at('dist/index.html'), withFooter(index.replace('<body>', `<body>${renderTopbar()}`).replace('<!-- CATEGORY_NAVIGATION -->', renderCategoryNavigation(mods, liveries)).replace('<!-- MOD_CATALOG -->', renderCatalog(mods, info, { liveries, includeNavigation: false }) + renderLiveries(liveries)).replace('<!-- QUICK_LOOK_TEMPLATES -->', renderQuickLooks(mods, info) + renderLiveryQuickLooks(liveries))));
 await writeJson(at('dist/data/mods.json'), publicMods.map(({ publicVersion, ...mod }) => ({ ...mod, version: publicVersion ?? mod.version })));
 await writeJson(at('dist/data/downloads.json'), await loadStats(config));
 console.log('Built dist/. Visitor design can replace site/ later.');
