@@ -17,7 +17,8 @@ using System.Windows.Forms;
 
 public class FileEntry { public string path; public string sha256; public long size; public long offset; public long compressedSize; public int method; }
 public class ObsoleteEntry { public string path; public string[] hashes; }
-public class Manifest { public int format; public string version; public string root; public long archiveSize; public FileEntry[] files; public ObsoleteEntry[] obsolete; }
+public class KneeboardManifest { public long archiveSize; public FileEntry[] files; }
+public class Manifest { public int format; public string version; public string variant; public string root; public long archiveSize; public FileEntry[] files; public ObsoleteEntry[] obsolete; public KneeboardManifest kneeboard; }
 public class Envelope { public string payload; public string signature; }
 public class Note { public string title; public string text; }
 public class Release { public string version; public Note[] notes; }
@@ -30,10 +31,11 @@ public class Change { public string path; public bool existed; public bool remov
 public class Journal { public string root; public string status; public List<Change> changes = new List<Change>(); }
 
 internal static class Engine {
+  [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)] static extern bool MoveFileEx(string source,string target,uint flags);
   internal static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }; }
   internal static string Hash(string file) { using (var s = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
   internal static string Target(string root, string relative) {
-    if (String.IsNullOrEmpty(relative) || relative.Contains(":") || relative.Contains("\\") || relative.Split('/').Any(p => p == ".." || p == "." || p.Length == 0 || p.EndsWith(".") || p.EndsWith(" ") || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)) throw new Exception("Unsafe release file path.");
+    if (String.IsNullOrEmpty(relative) || relative.Contains(":") || relative.Contains("\\") || relative.Split('/').Any(p => p == ".." || p == "." || p.Length == 0 || p.EndsWith(".") || p.EndsWith(" ") || Regex.IsMatch(p,@"^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)",RegexOptions.IgnoreCase) || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)) throw new Exception("Unsafe release file path.");
     var prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
     var target = Path.GetFullPath(Path.Combine(prefix, relative.Replace('/', Path.DirectorySeparatorChar)));
     if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new Exception("Unsafe release file path.");
@@ -57,6 +59,11 @@ internal static class Engine {
       if (!paths.Add(f.path) || !Regex.IsMatch(f.sha256 ?? "", "^[a-f0-9]{64}$") || f.size < 0 || f.size > 10L * 1024 * 1024 * 1024 || f.compressedSize < 0 || f.offset < 0 || f.offset > manifest.archiveSize - f.compressedSize || (f.method != 0 && f.method != 8)) throw new Exception("Invalid release file information.");
     }
     foreach (var f in manifest.obsolete ?? new ObsoleteEntry[0]) { Target(Path.Combine(Path.GetTempPath(), "TPG-Manifest-Validation"), f.path); if (paths.Contains(f.path)) throw new Exception("Invalid obsolete file list."); }
+    if(manifest.kneeboard!=null){
+      var kb=manifest.kneeboard;var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      if(kb.archiveSize<=0||kb.files==null||kb.files.Length>500)throw new Exception("Invalid kneeboard manifest.");
+      foreach(var f in kb.files){Target(Path.Combine(Path.GetTempPath(),"TPG-Manifest-Validation"),f.path);if(f.path.Contains("/")||!names.Add(f.path)||!Regex.IsMatch(f.sha256??"","^[a-f0-9]{64}$")||f.size<0||f.size>100*1024*1024||f.offset<0||f.compressedSize<0||f.offset>kb.archiveSize-f.compressedSize||(f.method!=0&&f.method!=8))throw new Exception("Invalid kneeboard page.");}
+    }
     return manifest;
   }
   internal static void Decode(Stream compressed, FileEntry entry, string destination) {
@@ -74,7 +81,9 @@ internal static class Engine {
     using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None)) {
       var bytes = Encoding.UTF8.GetBytes(Json().Serialize(journal)); stream.Write(bytes, 0, bytes.Length); stream.Flush(true);
     }
-    if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
+    // Same-volume atomic rename avoids ReplaceFile's request to merge file ACLs.
+    // The contained worker is deliberately not granted permission to change ACLs.
+    if(!MoveFileEx(temporary,path,1|8))throw new System.ComponentModel.Win32Exception();
   }
   internal static void Apply(string root, Manifest manifest, List<FileEntry> changed, string transaction, Action<string> progress, int failAfter = -1) {
     var journal = new Journal { root = Path.GetFullPath(root), status = "applying" };

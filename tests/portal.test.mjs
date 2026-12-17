@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { handlePortal, keyedHash, easternMidnight } from "../server/portal.mjs";
+import { cleanCompanionReport } from '../server/companion.mjs';
 
 class LocalD1 {
   constructor() {
@@ -233,4 +234,51 @@ test("Eastern date boundaries handle spring and fall daylight saving changes", (
   assert.equal(easternMidnight("2026-03-09"), "2026-03-09T04:00:00.000Z");
   assert.equal(easternMidnight("2026-11-01"), "2026-11-01T04:00:00.000Z");
   assert.equal(easternMidnight("2026-11-02"), "2026-11-02T05:00:00.000Z");
+});
+
+async function helperFixture() {
+ const f=await fixture(),at=new Date().toISOString();
+ const artifact={driveId:'private-helper-fixture',size:100,sha256:'a'.repeat(64)};
+ await f.db.prepare("INSERT INTO portal_releases(id,mod_id,version,variant,status,artifacts_json,created_at,published_at) VALUES('helper-release','raider','0.49.16','Standard','published',?,?,?)").bind(JSON.stringify({manifest:artifact,updater:artifact,update:artifact,kneeboard:artifact}),at,at).run();
+ const tester=await f.signIn(TESTER),start=await f.call('/companion/jobs','POST',{modId:'raider',mode:'kneeboard'},tester);
+ assert.equal(start.status,200);const job=await start.json(),ticket=new URL(job.launch).searchParams.get('ticket');
+ return {...f,tester,job,ticket};
+}
+test('helper tickets are single-use, scoped to an authenticated tester, and never store plaintext tokens',async()=>{
+ const f=await helperFixture();
+ assert.equal((await f.call('/companion/jobs/'+f.job.id)).status,401);
+ const redeemed=await f.call('/companion/agent/redeem','POST',{ticket:f.ticket});assert.equal(redeemed.status,200);
+ const agent=await redeemed.json();assert.equal(agent.mode,'kneeboard');
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket})).status,401);
+ const stored=await f.db.prepare('SELECT * FROM portal_companion_jobs WHERE id=?').bind(f.job.id).first();
+ assert.equal(stored.ticket_hash,null);assert.ok(!JSON.stringify(stored).includes(agent.token));
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id)).status,401);
+ const headers={Authorization:'Bearer '+agent.token};
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'GET',undefined,undefined,headers)).status,200);
+ const report={stage:'analyzed',installedVersion:'0.49.15',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/guide.png',status:'missing',bytes:100}]};
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'POST',report,undefined,headers)).status,200);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'execute'},f.tester)).status,409);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'apply'},f.tester)).status,409);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'add'},f.tester)).status,200);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'overwrite'},f.tester)).status,409);
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'POST',{download:'full'},undefined,headers)).status,403);
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id+'/file/'+crypto.randomUUID(),'GET',undefined,undefined,headers)).status,403);
+ await f.call('/logout','POST',{},f.tester);
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'GET',undefined,undefined,headers)).status,401);
+});
+test('helper access stops immediately for removed assignments, suspension, changed releases and expired tickets',async()=>{
+ for(const mutation of ['assignment','suspension','release','expiry']){
+  const f=await helperFixture();
+  if(mutation==='assignment')await f.db.prepare('DELETE FROM portal_account_mods').run();
+  if(mutation==='suspension')await f.db.prepare("UPDATE portal_accounts SET status='suspended' WHERE role='tester'").run();
+  if(mutation==='release')await f.db.prepare("UPDATE portal_releases SET variant='Different' WHERE id='helper-release'").run();
+  if(mutation==='expiry')await f.db.prepare("UPDATE portal_companion_jobs SET ticket_expires='2000-01-01T00:00:00Z'").run();
+  assert.ok([401,403,409].includes((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket})).status),mutation);
+ }
+});
+test('helper reports reject absolute and escaping paths and unsupported states',()=>{
+ for(const path of ['../escape','C:/Users/file','/outside','bin/../outside','bin/file.dll:ads','bin/file.','bin\\escape'])assert.throws(()=>cleanCompanionReport({stage:'analyzed',rows:[{path,status:'missing',bytes:1}]}));
+ assert.throws(()=>cleanCompanionReport({stage:'shell'}));
+ assert.throws(()=>cleanCompanionReport({stage:'analyzed',rows:[{path:'safe.lua',status:'execute',bytes:1}]}));
+ assert.deepEqual(cleanCompanionReport({stage:'analyzed',rows:[{path:'bin/test.dll',status:'safety',bytes:12}]}).rows,[{path:'bin/test.dll',status:'safety',bytes:12}]);
 });

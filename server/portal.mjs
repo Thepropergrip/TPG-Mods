@@ -1,3 +1,4 @@
+import { companionRoute } from './companion.mjs';
 const ROOT = "/testing/api";
 const COOKIE = "__Host-tpg_session";
 const SESSION_MS = 3 * 86400000;
@@ -34,10 +35,10 @@ export async function keyedHash(secret, value) {
   const result = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
   return Array.from(new Uint8Array(result), byte => byte.toString(16).padStart(2, "0")).join("");
 }
-async function body(request) {
-  if (Number(request.headers.get("content-length")) > 32000) reject(413, "Request too large");
+async function body(request,maximum=32000) {
+  if (Number(request.headers.get("content-length")) > maximum) reject(413, "Request too large");
   const text = await request.text();
-  if (text.length > 32000) reject(413, "Request too large");
+  if (text.length > maximum) reject(413, "Request too large");
   try { return JSON.parse(text); } catch { reject(400, "Invalid request"); }
 }
 function context(request, account, session) {
@@ -400,8 +401,11 @@ export async function handlePortal(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.slice(ROOT.length).replace(/\/$/, "") || "/";
     if (path === "/login" && request.method === "POST") return await login(request, env);
+    const companionDeps={response,reject,body,randomToken,keyedHash,requireMod,audit,context,requestDownload,streamDownload};
+    if(path.startsWith('/companion/agent/'))return await companionRoute(request,env,null,path,companionDeps);
     const ctx = await authenticate(request, env);
     const db = env.PORTAL_DB;
+    if(path.startsWith('/companion/'))return await companionRoute(request,env,ctx,path,companionDeps);
     if (path === "/me" && request.method === "GET") return response({ account: safeAccount(ctx.account), csrf: ctx.session.csrf });
     if (path === "/mods" && request.method === "GET") {
       const mods = await assignedMods(db, ctx.account);

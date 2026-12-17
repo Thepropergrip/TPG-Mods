@@ -1,6 +1,6 @@
 # Shared helper security boundary
 
-Status: the Windows boundary is implemented and tested in isolation. It is not yet connected to the portal. The older Updater.cs UI is a prototype, is not offered by the live release, and must not be shipped as the restricted helper.
+Status: CompanionApp.cs connects the portal to CompanionWorker.cs through one-use tickets and scoped server jobs. Build.ps1 explicitly selects CompanionApp as the executable entry point. Updater.cs supplies shared models/transaction routines; its older prototype UI is not the shipped entry point.
 
 The owner requires a helper limited to Raider maintenance, not a general remote agent. One executable must handle both mod checking/repair and Raider kneeboard operations after one setup.
 
@@ -16,7 +16,7 @@ Windows runtime files, runtime registry reads, and AppContainer's own Windows-ma
 
 The small setup/network/launch component necessarily runs with the user's ordinary permissions. It must remain a narrow trusted component. Do not describe the entire downloaded EXE as incapable of all outside access. The OS restriction applies to its contained file worker.
 
-## Required integration rules
+## Integration rules
 
 - The portal may request only predefined operations: analyze, apply the checked update, add missing kneeboard filenames, overwrite current-release kneeboard pages, or restore that operation's backup. Never accept shell commands, scripts, executables, arbitrary URLs or absolute file paths from the portal.
 - Pair browser and helper with short-lived, single-use tickets; scope subsequent authorization to account, assigned mod, selected operation and release. Recheck suspension, revocation and assignment at every server request. Do not put tester/admin codes or Drive credentials into launch URLs or local files.
@@ -31,3 +31,7 @@ The small setup/network/launch component necessarily runs with the user's ordina
 Run `updater/Test-Sandbox.ps1` on Windows. It compiles a separate test harness with `TPG_SANDBOX_TESTS`, creates only disposable files under ignored `.local/sandbox-tests`, and deletes the temporary Windows AppContainer profile after each run. No installed mod is changed and no administrator elevation is required by the helper design.
 
 Verified on the development PC: inside read/write succeeded; outside read, overwrite, delete and creation were denied; another mod was denied; ALL APPLICATION PACKAGES access was denied; child process creation was denied by the job quota; hard links, junctions and non-Raider production roots were rejected. The sandbox module also compiles without test-only entry points.
+
+The production executable's real worker entry point passed an isolated latest-release integration test with three managed Lua files, all 29 actual DLLs and the actual three kneeboard pages: old-version safety replacement, changed/missing file repair, mod/KB separation, add without replacing existing names, overwrite with custom-page preservation, and independent mod/KB restores. No installed mod was changed. The full release's 2,180 paths also pass report validation. Tests do not establish immunity to all exploits.
+
+The worker uses same-volume MoveFileEx with replace/write-through for journal updates instead of ReplaceFile's ACL merging; permission to change ACLs is not granted. Once all worker streams are disposed and the terminal result is written, it exits through Win32 ExitProcess with the actual operation's result. This avoids a Framework TimerQueue finalizer error during LPAC teardown without masking operation failures. The network/UI process uses the normal application lifecycle.

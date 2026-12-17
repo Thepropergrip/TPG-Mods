@@ -1,4 +1,4 @@
-import { mountUpdater } from './web-updater.js';
+import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -52,7 +52,7 @@ function dialog(title, html) {
   $("#modal-title").textContent = title; $("#modal-body").innerHTML = html;
   if (!$("#modal").open) $("#modal").showModal();
 }
-function close() { if (!updaterUI?.busy) { $("#modal").close(); updaterUI = null; } }
+function close() { if (!updaterUI?.busy) { updaterUI?.dispose?.();$("#modal").close(); updaterUI = null; } }
 function notesHTML(items) {
   return items.map(note => "<li><strong>" + text(note.title) + "</strong><p>" + text(note.text) + "</p></li>").join("");
 }
@@ -247,12 +247,12 @@ $("#signout").onclick = async () => {
 $("#open-updater").onclick = async () => {
   if (!portal) await loadPortal();
   dialog("Auto Update or Repair · " + portal.mod.name, '<div id="web-updater"></div>');
-  updaterUI = mountUpdater($("#web-updater"), { api, modId, modName: portal.mod.name, releases: portal.releases });
+  updaterUI = mountCompanion($("#web-updater"), { api, modId, mode:'mod', releases:portal.releases });
 };
-$("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else updaterUI = null; });
+$("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {
   dialog("Kneeboard tools · " + portal.mod.name, '<div id="kneeboard-tools"></div>');
-  updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name });
+  updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases });
 };
 $("#mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
 $("#new-mod").onclick = () => editMod();

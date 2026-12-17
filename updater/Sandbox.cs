@@ -46,12 +46,15 @@ internal static class RaiderSandbox {
   [DllImport("advapi32.dll",SetLastError=true)] static extern bool OpenProcessToken(IntPtr process,uint access,out IntPtr token);
   [DllImport("advapi32.dll",SetLastError=true)] static extern bool GetTokenInformation(IntPtr token,int kind,out int result,int size,out int returned);
   [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid folder,uint flags,IntPtr token,out IntPtr path);
-  internal static string ValidateRaiderRoot(string root) {
+  internal static string SavedGamesPath() {
     // Resolve Windows' actual Saved Games location, including a relocated folder.
     var id=new Guid("4C5C32FF-BB9D-43B0-BFBA-0C5F26F6050D");IntPtr pointer;
     Marshal.ThrowExceptionForHR(SHGetKnownFolderPath(ref id,0,IntPtr.Zero,out pointer));
     string saved;try{saved=Marshal.PtrToStringUni(pointer);}finally{Marshal.FreeCoTaskMem(pointer);}
-    root=Path.GetFullPath(root).TrimEnd('\\');
+    return saved;
+  }
+  internal static string ValidateRaiderRoot(string root) {
+    string saved=SavedGamesPath();root=Path.GetFullPath(root).TrimEnd('\\');
     var relative=root.Substring(Math.Min(root.Length,saved.TrimEnd('\\').Length));
     if(!root.StartsWith(saved.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(relative,@"^\\DCS(?:[._-][A-Za-z0-9_-]+)?\\Mods\\aircraft\\TPG_Raider_Drone$",RegexOptions.IgnoreCase))
       throw new Exception("Choose Raider inside Saved Games, DCS, Mods, aircraft. Other folders are not permitted.");
@@ -106,6 +109,7 @@ internal static class RaiderSandbox {
       var identity=new SecurityIdentifier(sid);
       var acl=Directory.GetAccessControl(root);
       acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.ReadAndExecute|FileSystemRights.Write|FileSystemRights.DeleteSubdirectoriesAndFiles,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+      acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.Delete,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.InheritOnly,AccessControlType.Allow));
       Directory.SetAccessControl(root,acl);
       // No broad file-system capability. Windows runtime access uses its own ACLs.
       IntPtr groups,named;uint groupCount,namedCount;
