@@ -1,4 +1,10 @@
 $ErrorActionPreference = 'Stop'
+# Positive Windows startup lookup must succeed before negative path tests count.
+$startupProbe=Join-Path (Split-Path $PSScriptRoot -Parent) '.local\StartupProbe.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$startupProbe" (Join-Path $PSScriptRoot 'tests\StartupProbe.cs') (Join-Path $PSScriptRoot 'LaunchLink.cs') (Join-Path $PSScriptRoot 'Sandbox.cs')
+if($LASTEXITCODE -ne 0){throw 'Startup probe compilation failed.'}
+& $startupProbe
+if($LASTEXITCODE -ne 0){throw 'Real Windows Saved Games startup lookup failed.'}
 $testParent = Join-Path (Split-Path $PSScriptRoot -Parent) '.local\sandbox-tests'
 $testRoot = Join-Path $testParent ([Guid]::NewGuid().ToString('N'))
 $raider = Join-Path $testRoot 'DCS\Mods\aircraft\TPG_Raider_Drone'

@@ -48,7 +48,7 @@ internal static class RaiderSandbox {
   [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid folder,uint flags,IntPtr token,out IntPtr path);
   internal static string SavedGamesPath() {
     // Resolve Windows' actual Saved Games location, including a relocated folder.
-    var id=new Guid("4C5C32FF-BB9D-43B0-BFBA-0C5F26F6050D");IntPtr pointer;
+    var id=new Guid("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");IntPtr pointer;
     Marshal.ThrowExceptionForHR(SHGetKnownFolderPath(ref id,0,IntPtr.Zero,out pointer));
     string saved;try{saved=Marshal.PtrToStringUni(pointer);}finally{Marshal.FreeCoTaskMem(pointer);}
     return saved;

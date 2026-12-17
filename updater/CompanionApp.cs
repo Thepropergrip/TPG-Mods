@@ -148,12 +148,7 @@ internal sealed class CompanionApp:Form {
     }
   }
   static string Ticket(string[] args){
-    string value=args.Length==1?args[0]:"";
-    var uri=Regex.Match(value,@"^tpg-raider://start/?\?ticket=([A-Za-z0-9_-]{43})$",RegexOptions.CultureInvariant);
-    if(uri.Success)return uri.Groups[1].Value;
-    if(args.Length!=0)throw new Exception("Invalid portal link. Open the tool from the portal.");
-    var file=Regex.Match(Path.GetFileNameWithoutExtension(Application.ExecutablePath),@"^TPG-Raider-Tools--([A-Za-z0-9_-]{43})(?: \([0-9]+\))?$");
-    return file.Success?file.Groups[1].Value:null;
+    return RaiderLaunchLink.Ticket(args,Application.ExecutablePath);
   }
   [STAThread] static int Main(string[] args){
     try{
@@ -172,7 +167,7 @@ internal sealed class CompanionApp:Form {
 #endif
       if(RaiderSandbox.IsContained())throw new Exception("Invalid worker action.");
       ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-      var ticket=Ticket(args);if(ticket==null){MessageBox.Show("Open Auto Update or Repair or Kneeboard tools in the testing portal. The same helper works for both.","TPG Raider tools");return 0;}
+      var ticket=Ticket(args);if(ticket==null){MessageBox.Show("This copy is not connected to a portal check. Start a new check, choose Download Raider Update Tool, and open that new download. Keep its downloaded filename so it can connect automatically.","TPG Raider Update Tool");return 1;}
       var root=FindRoot();if(!File.Exists(Engine.Target(root,"entry.lua")))throw new Exception("Raider was not found. Install the full mod first.");
       string rootId;using(var sha=System.Security.Cryptography.SHA256.Create())rootId=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToLowerInvariant()))).Replace("-","").Substring(0,24);
       using(var mutex=new Mutex(false,@"Local\TPG-Raider-Tools-"+rootId)){

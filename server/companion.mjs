@@ -60,7 +60,7 @@ export async function companionRoute(request,env,ctx,path,deps) {
   const auth=await active(job);if(job.ticket_expires<=now)reject(401,'Helper link expired');
   const helperHash=JSON.parse(auth.release.artifacts_json).updater?.sha256;
   if(data.protocol!==2||data.helperHash!==helperHash){
-   const message='A newer Raider helper is required. Use First use: download helper, then open the new download.';
+   const message='A newer Raider helper is required. Use Download Raider Update Tool, then open the new download.';
    await db.prepare('UPDATE portal_companion_jobs SET report_json=?,updated_at=? WHERE id=?').bind(JSON.stringify({message}),now,job.id).run();
    reject(409,message);
   }
