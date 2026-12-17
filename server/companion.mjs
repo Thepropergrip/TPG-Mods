@@ -81,13 +81,13 @@ export async function companionRoute(request,env,ctx,path,deps) {
  const agentCtx=context(request,auth.account,auth.session);
  if(type==='setup'&&request.method==='GET') {
   if(job.stage!=='waiting'||job.ticket_expires<=now)reject(409,'Use Start a new check, then download the helper');
-  // Download uses the user's cookie; ticket remains in memory/DB hash only. The
-  // browser receives the same one-use launch token explicitly on this response.
+  // The EXE performs setup only. Authenticated pairing happens on the separate
+  // Open action; no credential or one-use token is carried in the filename.
   const ticket=new URL(request.url).searchParams.get('ticket');
   if(!TOKEN.test(ticket||'')||await hash(ticket)!==job.ticket_hash)reject(403,'Setup link expired');
   const grantId=await grant(job,auth,'updater');const res=await streamDownload(request,env,agentCtx,grantId);
   if(!res.ok)return res;
-  const headers=new Headers(res.headers);headers.set('Content-Disposition','attachment; filename="TPG-Raider-Tools--'+ticket+'.exe"');
+  const headers=new Headers(res.headers);headers.set('Content-Disposition','attachment; filename="TPG Raider Updater Tool.exe"');
   return new Response(res.body,{status:res.status,headers});
  }
  if(fileId&&agent&&request.method==='GET') {

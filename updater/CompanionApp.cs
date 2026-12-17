@@ -24,7 +24,7 @@ internal sealed class CompanionApp:Form {
   readonly string root,ticket,localId=Guid.NewGuid().ToString("N");
   HelperSession session;Manifest manifest;CompanionReport report;bool applying,closing;string job;
   CompanionApp(string root,string ticket){
-    this.root=root;this.ticket=ticket;Text="TPG Raider tools";Size=new Size(660,270);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(247,246,242);
+    this.root=root;this.ticket=ticket;Text="TPG Raider Updater Tool";Size=new Size(660,270);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(247,246,242);
     var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(24)};
     panel.Controls.Add(new Label{Text="RAIDER / UPDATE AND KNEEBOARD TOOLS",AutoSize=true,Margin=new Padding(0,0,0,18),Font=new Font(Font,FontStyle.Bold)});panel.Controls.Add(status);
     panel.Controls.Add(new Label{Text="Keep this window and the portal open until the task finishes.\nUse the buttons in the portal to review results and install.",AutoSize=true,Margin=new Padding(0,18,0,0)});Controls.Add(panel);
@@ -169,12 +169,13 @@ internal sealed class CompanionApp:Form {
 #endif
       if(RaiderSandbox.IsContained())throw new Exception("Invalid worker action.");
       ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-      var ticket=Ticket(args);if(ticket==null){MessageBox.Show("This copy is not connected to a portal check. Start a new check, choose Download Raider Update Tool, and open that new download. Keep its downloaded filename so it can connect automatically.","TPG Raider Update Tool");return 1;}
+      var ticket=Ticket(args);
       var root=FindRoot();if(!File.Exists(Engine.Target(root,"entry.lua")))throw new Exception("Raider was not found. Install the full mod first.");
       string rootId;using(var sha=System.Security.Cryptography.SHA256.Create())rootId=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToLowerInvariant()))).Replace("-","").Substring(0,24);
       using(var mutex=new Mutex(false,@"Local\TPG-Raider-Tools-"+rootId)){
-        bool owned=false;try{try{owned=mutex.WaitOne(8000);}catch(AbandonedMutexException){owned=true;}if(!owned)throw new Exception("Raider tools are already open. Finish or close the other helper window, then start a new check.");Install(root);Application.Run(new CompanionApp(root,ticket));}finally{if(owned)mutex.ReleaseMutex();}
+        bool owned=false;try{try{owned=mutex.WaitOne(8000);}catch(AbandonedMutexException){owned=true;}if(!owned)throw new Exception("Raider tools are already open. Finish or close the other helper window, then start a new check.");Install(root);if(ticket!=null)Application.Run(new CompanionApp(root,ticket));}finally{if(owned)mutex.ReleaseMutex();}
       }
+      if(ticket==null)MessageBox.Show("Setup complete.\n\nIn the testing portal, choose Open Raider Update Tool to connect and check your files.\n\nThis setup works for both the mod and kneeboards.","TPG Raider Updater Tool",MessageBoxButtons.OK,MessageBoxIcon.Information);
       return 0;
     }catch(Exception ex){if(!RaiderSandbox.IsContained())MessageBox.Show(ex.Message,"TPG Raider tools",MessageBoxButtons.OK,MessageBoxIcon.Information);return 1;}
   }
