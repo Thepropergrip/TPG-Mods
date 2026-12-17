@@ -10,7 +10,6 @@ function renderTopbar() {
   <nav class="topbar-inner" aria-label="Main navigation">
     <a class="topbar-brand" href="/">TPG Mods</a>
     <div class="topbar-contact">
-      <a class="topbar-liveries" href="/#liveries">Liveries</a>
       <a class="topbar-discord" href="https://discord.gg/A9WzsQEZ8" target="_blank" rel="noopener noreferrer" aria-label="Join TPG DCS Mods and Tools on Discord (opens in a new tab)"><img src="/assets/discord-symbol-blurple.svg" width="24" height="18" alt="" aria-hidden="true">Discord</a>
       <a class="topbar-email" href="mailto:Thepropergrip@gmail.com"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.76 7.76a6 6 0 0 0 0 8.48m8.48-8.48a6 6 0 0 1 0 8.48M4.93 4.93a10 10 0 0 0 0 14.14m14.14-14.14a10 10 0 0 1 0 14.14"/></svg>Email us</a>
       <a class="topbar-portal" href="/testing/"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v7L4.5 19a1.3 1.3 0 0 0 1.1 2h12.8a1.3 1.3 0 0 0 1.1-2L14 10V3M8 14h8"/><path d="M10 17h.01M14 18h.01"/></svg>Testing Portal</a>
