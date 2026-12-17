@@ -103,6 +103,7 @@ internal static class Engine {
         change.existed = File.Exists(target);
         if (change.existed) { Directory.CreateDirectory(Path.GetDirectoryName(backup)); File.Copy(target, backup, false); if (Hash(target) != Hash(backup)) throw new Exception("Could not verify the installation backup."); }
         journal.changes.Add(change); SaveJournal(transaction, journal);
+        if(File.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReadOnly)!=0)File.SetAttributes(target,File.GetAttributes(target)&~FileAttributes.ReadOnly);
         if (change.remove) File.Delete(target);
         else { Directory.CreateDirectory(Path.GetDirectoryName(target)); File.Copy(Target(Path.Combine(transaction, "staged"), change.path), target, true); }
         if (failAfter >= 0 && ++completed == failAfter) throw new IOException("Injected test failure");
@@ -118,6 +119,7 @@ internal static class Engine {
     var journal = Json().Deserialize<Journal>(File.ReadAllText(Path.Combine(transaction, "journal.json")));
     foreach (var change in journal.changes.AsEnumerable().Reverse()) {
       var target = Target(journal.root, change.path);
+      if(File.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReadOnly)!=0)File.SetAttributes(target,File.GetAttributes(target)&~FileAttributes.ReadOnly);
       if (change.existed) { var backup = Target(Path.Combine(transaction, "backup"), change.path); if (!File.Exists(backup)) throw new Exception("A backup file is missing."); Directory.CreateDirectory(Path.GetDirectoryName(target)); File.Copy(backup, target, true); }
       else if (File.Exists(target)) File.Delete(target);
     }

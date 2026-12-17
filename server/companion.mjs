@@ -80,7 +80,7 @@ export async function companionRoute(request,env,ctx,path,deps) {
  const auth=await active(job);
  const agentCtx=context(request,auth.account,auth.session);
  if(type==='setup'&&request.method==='GET') {
-  if(job.stage!=='waiting'||job.ticket_expires<=now)reject(409,'Use Start a new check, then download the helper');
+  if(job.stage!=='waiting'||job.ticket_expires<=now)reject(409,'Choose Start Raider Update or Start Kneeboard Check, then download the tool');
   // The EXE performs setup only. Authenticated pairing happens on the separate
   // Open action; no credential or one-use token is carried in the filename.
   const ticket=new URL(request.url).searchParams.get('ticket');

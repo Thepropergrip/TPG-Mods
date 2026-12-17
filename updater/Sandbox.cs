@@ -135,12 +135,32 @@ internal static class RaiderSandbox {
   internal static int Run(string root,string executable,string[] args) {
     root=ValidateRaiderRoot(root);
     // Stable identity per Windows user and Raider install, not controlled by the portal.
-    string profile;
-    using(var hash=System.Security.Cryptography.SHA256.Create())profile="TPG.Raider."+BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(root.ToLowerInvariant()))).Replace("-","").Substring(0,32);
-    return Launch(root,executable,args,profile);
+    return Launch(root,executable,args,ProfileName(root));
+  }
+  internal static string ProfileName(string root){using(var hash=SHA256.Create())return "TPG.Raider."+BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(root).TrimEnd('\\').ToLowerInvariant()))).Replace("-","").Substring(0,32);}
+  internal static void RemoveGrant(string root){
+    root=ValidateRaiderRoot(root);ClearGrant(root,ProfileName(root));
+  }
+  static void ClearGrant(string root,string profile){
+    CheckTree(root);IntPtr sid;
+    Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(profile,out sid));
+    try{RemoveGrantTree(root,new SecurityIdentifier(sid));}finally{FreeSid(sid);}
+    int result=DeleteAppContainerProfile(profile);if(result<0&&result!=unchecked((int)0x80070002))Marshal.ThrowExceptionForHR(result);
+  }
+  static void RemoveGrantTree(string folder,SecurityIdentifier identity){
+    if(folder.Length>=240&&!folder.StartsWith(@"\\?\",StringComparison.Ordinal))folder=@"\\?\"+folder;
+    // Remove children first, then the root's inherited grant. Preserve protection
+    // and every other principal's existing permissions.
+    foreach(var path in Directory.EnumerateFileSystemEntries(folder)){
+      var attributes=File.GetAttributes(path);if((attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("A linked folder appeared. Uninstall stopped.");
+      if((attributes&FileAttributes.Directory)!=0)RemoveGrantTree(path,identity);
+      else{var acl=File.GetAccessControl(path);acl.PurgeAccessRules(identity);File.SetAccessControl(path,acl);}
+    }
+    var directoryAcl=Directory.GetAccessControl(folder);directoryAcl.PurgeAccessRules(identity);Directory.SetAccessControl(folder,directoryAcl);
   }
 #if TPG_SANDBOX_TESTS
   internal static int RunTest(string root,string executable,string[] args,string profile) { return Launch(root,executable,args,profile); }
+  internal static void RemoveGrantTest(string root,string profile){ClearGrant(root,profile);}
 #endif
   static int Launch(string root,string executable,string[] args,string profile) {
     root=Path.GetFullPath(root); executable=Path.GetFullPath(executable);
@@ -152,9 +172,11 @@ internal static class RaiderSandbox {
       if(hr<0){if(hr!=unchecked((int)0x800700B7))Marshal.ThrowExceptionForHR(hr);Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(profile,out sid));}
       var identity=new SecurityIdentifier(sid);
       var acl=Directory.GetAccessControl(root);
+      if(acl.AreAccessRulesProtected)OwnerInheritance(acl);
       acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.ReadAndExecute|FileSystemRights.Write|FileSystemRights.DeleteSubdirectoriesAndFiles,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
       acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.Delete,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.InheritOnly,AccessControlType.Allow));
       Directory.SetAccessControl(root,acl);
+      GrantProtectedChildren(root,identity);
       // No broad file-system capability. Windows runtime access uses its own ACLs.
       IntPtr groups,named;uint groupCount,namedCount;
       if(!DeriveCapabilitySidsFromName("registryRead",out groups,out groupCount,out named,out namedCount))throw new Win32Exception();
@@ -185,4 +207,27 @@ internal static class RaiderSandbox {
       if(initialized)DeleteProcThreadAttributeList(list);if(list!=IntPtr.Zero)Marshal.FreeHGlobal(list);if(caps!=IntPtr.Zero)Marshal.FreeHGlobal(caps);if(policy!=IntPtr.Zero)Marshal.FreeHGlobal(policy);if(capArray!=IntPtr.Zero)Marshal.FreeHGlobal(capArray);if(capSid!=IntPtr.Zero)LocalFree(capSid);if(sid!=IntPtr.Zero)FreeSid(sid);
     }
   }
+  static void GrantProtectedChildren(string folder,SecurityIdentifier identity){
+    if(folder.Length>=240&&!folder.StartsWith(@"\\?\",StringComparison.Ordinal))folder=@"\\?\"+folder;
+    foreach(string item in Directory.EnumerateFileSystemEntries(folder)){
+      string path=item.Length>=240&&!item.StartsWith(@"\\?\",StringComparison.Ordinal)?@"\\?\"+item:item;
+      var attributes=File.GetAttributes(path);if((attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("A linked folder appeared while preparing Raider. Start again.");
+      if((attributes&FileAttributes.Directory)!=0){
+        var acl=Directory.GetAccessControl(path);
+        if(acl.AreAccessRulesProtected){
+          acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.ReadAndExecute|FileSystemRights.Write|FileSystemRights.DeleteSubdirectoriesAndFiles|FileSystemRights.Delete,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+          // A protected folder can have non-inheritable OWNER RIGHTS only.
+          // Give newly created descendants their ordinary owner access as well
+          // as the app SID: Windows checks both halves of an LPAC token.
+          OwnerInheritance(acl);
+          Directory.SetAccessControl(path,acl);
+        }
+        GrantProtectedChildren(path,identity);
+      }else{
+        var acl=File.GetAccessControl(path);
+        if(acl.AreAccessRulesProtected){acl.AddAccessRule(new FileSystemAccessRule(identity,FileSystemRights.ReadAndExecute|FileSystemRights.Write|FileSystemRights.Delete,AccessControlType.Allow));File.SetAccessControl(path,acl);}
+      }
+    }
+  }
+  static void OwnerInheritance(DirectorySecurity acl){acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.CreatorOwnerSid,null),FileSystemRights.ReadAndExecute|FileSystemRights.Write|FileSystemRights.DeleteSubdirectoriesAndFiles|FileSystemRights.Delete,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.InheritOnly,AccessControlType.Allow));}
 }

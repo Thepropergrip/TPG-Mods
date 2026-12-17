@@ -16,6 +16,7 @@ async function refreshMods() {
 }
 const text = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eastern = value => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "medium" }).format(new Date(value)) + " Eastern";
+const releaseDate = value => value && Number.isFinite(Date.parse(value)) ? " · " + new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",month:"short",day:"numeric",year:"numeric"}).format(new Date(value)) : "";
 const number = value => value === "" ? null : Number(value);
 function message(value, error = false) {
   $("#page-message").hidden = !value;
@@ -61,8 +62,8 @@ async function loadPortal() {
   $("#mod-name").textContent = portal.mod.name;
   $("#mod-art").hidden = modId !== "raider";
   const latest = portal.releases[0];
-  $("#latest-version").textContent = latest ? "Latest version " + latest.version : "Release files are being prepared.";
-  $("#release-status").textContent = latest ? "Latest release · " + latest.version : "Release pending";
+  $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
+  $("#release-status").textContent = latest ? "Latest release · " + latest.version + releaseDate(latest.publishedAt) : "Release pending";
   $("#variant").textContent = latest?.variant || "Standard";
   $("#download-meta").textContent = latest?.files.full ? "Full ZIP · " + (latest.files.full.size / 1073741824).toFixed(2) + " GB · Manual installation" : "Downloads will be available when a release is published.";
   $("#notes-version").textContent = latest ? "Version " + latest.version : "";
@@ -243,8 +244,8 @@ $("#signout").onclick = async () => {
 };
 $("#open-updater").onclick = async () => {
   if (!portal) await loadPortal();
-  dialog("Auto Update or Repair · " + portal.mod.name, '<div id="web-updater"></div>');
-  updaterUI = mountCompanion($("#web-updater"), { api, modId, mode:'mod', releases:portal.releases });
+  dialog("Start Raider Update · " + portal.mod.name, '<div id="web-updater"></div>');
+  updaterUI = mountCompanion($("#web-updater"), { api, modId, mode:'mod', releases:portal.releases,onReport:report=>{$('#installed-status').textContent='Installed version '+report.installedVersion+' · Latest version '+report.latestVersion;} });
 };
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {

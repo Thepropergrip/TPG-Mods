@@ -23,20 +23,22 @@ internal static class CompanionWorker {
     var relative=File.ReadAllText(pointer);if(!Regex.IsMatch(relative,@"^_TPGUpdater/Backups/"+mode+@"-[a-f0-9]{32}$"))throw new Exception("Invalid backup reference.");
     return Engine.Target(root,relative);
   }
-  internal static CompanionReport Scan(string root,Manifest manifest,string mode){
+  internal static CompanionReport Scan(string root,Manifest manifest,string mode,Action<int,int> progress=null){
     var entry=Engine.Target(root,"entry.lua");if(!File.Exists(entry))throw new Exception("Raider entry.lua was not found. Install the full mod first.");
     var match=Regex.Match(File.ReadAllText(entry),"version\\s*=\\s*[\"']([^\"']+)[\"']");var version=match.Success?match.Groups[1].Value:"Unknown";
     var canonical=manifest.files.FirstOrDefault(f=>f.path=="entry.lua");
     // An unrecognized/modified entry cannot establish the installed variant safely.
     bool dllSafety=version!=manifest.version||canonical==null||Engine.Hash(entry)!=canonical.sha256;
     var report=new CompanionReport{stage="analyzed",installedVersion=version,latestVersion=manifest.version,canRestore=Backup(root,mode)!=null,rows=new List<Comparison>()};
-    foreach(var f in Managed(manifest,mode)){
+    var files=Managed(manifest,mode);int done=0;
+    foreach(var f in files){
       var path=Engine.Target(root,f.path);bool exists=File.Exists(path);string state;
       if(!exists)state="missing";
       else if(mode=="kneeboard")state="present";
       else if(f.path.EndsWith(".dll",StringComparison.OrdinalIgnoreCase))state=dllSafety?"safety":"present";
       else state=new FileInfo(path).Length==f.size&&Engine.Hash(path)==f.sha256?"matching":"changed";
       report.rows.Add(new Comparison{path=f.path,status=state,bytes=f.compressedSize});
+      done++;if(progress!=null&&(done%16==0||done==files.Length))progress(done,files.Length);
     }
     report.message=mode=="mod"?"File check complete. Review the results, close DCS, then apply the update or repair.":"Filename check complete. Add keeps existing filenames; overwrite replaces current-release pages. Other pages are kept.";
     return report;
@@ -61,7 +63,7 @@ internal static class CompanionWorker {
     try {
       var manifest=Engine.Verify(File.ReadAllText(Engine.Target(job,"manifest.json")));
       CompanionReport report;
-      if(command=="analyze")report=Scan(root,manifest,mode);
+      if(command=="analyze")report=Scan(root,manifest,mode,(done,total)=>File.WriteAllText(Engine.Target(job,"progress.json"),Engine.Json().Serialize(new[]{done,total})));
       else if(command=="restore"){Restore(root,mode);report=Scan(root,manifest,mode);report.stage="restored";report.message="Previous files restored. Start a new check before updating again.";}
       else {
         var before=Scan(root,manifest,mode);var selected=Selected(manifest,mode,command,before);
