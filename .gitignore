@@ -16,3 +16,4 @@ Thumbs.db
 .wrangler/
 .dev.vars
 scripts/prepare-drive-connection.mjs
+scripts/prepare-portal-release.mjs

@@ -73,6 +73,7 @@
         <p class="small">A blocked download displays “Download Failed” to the tester. The reason is recorded in admin history.</p>
         <div class="form-actions"><button class="btn primary">Save settings</button></div>
       </form>
+      <section class="panel padded login-limits-panel"><h2>Login protection</h2><p>5 invalid attempts per hour and 12 per day, per IP. A successful login resets the hourly count only. Daily counts reset at midnight Eastern.</p><form id="login-limit-search" class="row"><label class="field">Find an IP<input id="login-limit-ip" type="search" placeholder="IP address"></label><button class="btn">Search</button></form><div id="login-limit-list"></div></section>
     </section>
     <section id="mods-view" data-view hidden><div class="greeting"><div><div class="eyebrow">Administration</div><h1>Mods</h1><p>Create mods, manage availability and set download limits. Assign access from each tester’s Manage screen.</p></div><button id="new-mod" class="btn primary">Create mod</button></div><div id="mod-list" class="admin-list"></div></section>
     <section id="content-view" data-view hidden>

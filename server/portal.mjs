@@ -81,26 +81,33 @@ async function login(request, env) {
   const db = env.PORTAL_DB;
   const data = await body(request);
   const ctx = context(request);
-  const expires = new Date(Date.now() + 300000).toISOString();
-  const ipKey = await keyedHash(env.PORTAL_PEPPER, "rate:" + ctx.ip);
-  const increment = key => db.prepare("INSERT INTO portal_login_limits(id,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN expires_at<? THEN 1 ELSE attempts+1 END,expires_at=CASE WHEN expires_at<? THEN excluded.expires_at ELSE expires_at END")
-    .bind(key, expires, ctx.at, ctx.at);
-  await db.batch([increment("global"), increment(ipKey)]);
-  const counters = await db.prepare("SELECT id,attempts FROM portal_login_limits WHERE id IN (?,?)").bind("global", ipKey).all();
-  if (counters.results.some(row => row.attempts > (row.id === "global" ? 500 : 30))) {
-    await audit(db, ctx, "login_failed", "session", null, null, null, "Login attempt limit reached").run();
-    reject(429, "Sign in failed. Try again later.");
+  const hourExpires = new Date(Date.now() + 3600000).toISOString();
+  const pendingUntil = new Date(Date.now() + 120000).toISOString();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  // Reserve a slot atomically before checking a code, so concurrent requests cannot bypass the limits.
+  const claims = await db.batch([
+    db.prepare("INSERT INTO portal_login_guards(ip,hour_expires,day,pending_until,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(ip) DO UPDATE SET hour_failures=CASE WHEN hour_expires<=? THEN 0 ELSE hour_failures END,day_failures=CASE WHEN day<>excluded.day THEN 0 ELSE day_failures END,pending=CASE WHEN day<>excluded.day OR pending_until<=? THEN 0 ELSE pending END,hour_expires=CASE WHEN hour_expires<=? THEN excluded.hour_expires ELSE hour_expires END,day=excluded.day,updated_at=excluded.updated_at").bind(ctx.ip,hourExpires,day,pendingUntil,ctx.at,ctx.at,ctx.at,ctx.at),
+    db.prepare("UPDATE portal_login_guards SET pending=pending+1,pending_until=? WHERE ip=? AND hour_failures+pending<5 AND day_failures+pending<12").bind(pendingUntil,ctx.ip)
+  ]);
+  if (!claims[1].meta.changes) {
+    const guard = await db.prepare("SELECT * FROM portal_login_guards WHERE ip=?").bind(ctx.ip).first();
+    await audit(db,ctx,"login_failed","session",null,null,null,guard.day_failures+guard.pending>=12 ? "Daily invalid-login limit reached (12)" : "Hourly invalid-login limit reached (5)").run();
+    reject(429,"Sign in failed. Try again later.");
   }
   const hash = validCode(data.code) ? await keyedHash(env.PORTAL_PEPPER, "code:" + data.code) : "";
   const account = hash ? await db.prepare("SELECT * FROM portal_accounts WHERE code_hash=?").bind(hash).first() : null;
   if (!account || account.status !== "active") {
-    await audit(db, ctx, "login_failed", "session", account, null, null, account ? "Account " + account.status : "Invalid code").run();
+    await db.batch([
+      db.prepare("UPDATE portal_login_guards SET pending=MAX(0,pending-1),hour_failures=hour_failures+1,day_failures=day_failures+1,updated_at=? WHERE ip=? AND day=?").bind(ctx.at,ctx.ip,day),
+      audit(db, ctx, "login_failed", "session", account, null, null, account ? "Account " + account.status : "Invalid code")
+    ]);
     reject(401, "Sign in failed");
   }
   const token = randomToken();
   const session = { audit_id: crypto.randomUUID(), csrf: randomToken() };
   const authenticated = { ...ctx, account, session };
   await db.batch([
+    db.prepare("UPDATE portal_login_guards SET pending=MAX(0,pending-1),hour_failures=0,hour_expires=?,updated_at=? WHERE ip=? AND day=?").bind(hourExpires,ctx.at,ctx.ip,day),
     db.prepare("INSERT INTO portal_sessions(hash,audit_id,account_id,auth_version,csrf,created_at,expires_at) VALUES(?,?,?,?,?,?,?)")
       .bind(await keyedHash(env.PORTAL_PEPPER, "session:" + token), session.audit_id, account.id, account.auth_version,
         session.csrf, ctx.at, new Date(Date.now() + SESSION_MS).toISOString()),
@@ -421,6 +428,21 @@ export async function handlePortal(request, env) {
     }
     if (/^\/downloads\/[a-f0-9-]+$/.test(path) && request.method === "GET") return await streamDownload(request, env, ctx, path.split("/").pop());
     if (ctx.account.role !== "admin") reject(403, "Request rejected");
+    if (path === "/admin/login-limits" && request.method === "GET") {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const result = await db.prepare("SELECT * FROM portal_login_guards WHERE instr(ip,?)>0 ORDER BY updated_at DESC LIMIT 100").bind((url.searchParams.get("ip") || "").slice(0, 60)).all();
+      return response({ records: result.results.map(row => ({ ip: row.ip, hourFailures: row.hour_expires > ctx.at ? row.hour_failures : 0, dayFailures: row.day === day ? row.day_failures : 0, hourResetsAt: row.hour_expires, day: row.day, updatedAt: row.updated_at })) });
+    }
+    if (path === "/admin/login-limits/reset" && request.method === "POST") {
+      const data = await body(request);
+      if (typeof data.ip !== "string" || data.ip.length > 60 || !["hour", "day", "all"].includes(data.period)) reject(400, "Invalid login-limit reset");
+      const before = await db.prepare("SELECT * FROM portal_login_guards WHERE ip=?").bind(data.ip).first();
+      if (!before) reject(404, "IP address not found");
+      const fields = data.period === "hour" ? "hour_failures=0" : data.period === "day" ? "day_failures=0" : "hour_failures=0,day_failures=0";
+      await db.batch([db.prepare("UPDATE portal_login_guards SET " + fields + ",updated_at=? WHERE ip=?").bind(ctx.at, data.ip),
+        audit(db, ctx, "login_limits_reset", "session", ctx.account, { ip: before.ip, hourlyFailures: before.hour_failures, dailyFailures: before.day_failures }, { ip: data.ip, reset: data.period }, "Administrator reset login limits early")]);
+      return response({ ok: true });
+    }
     if (path === "/admin/mods" && request.method === "GET") return response({ mods: await assignedMods(db, ctx.account) });
     if (path === "/admin/mods" && request.method === "POST") {
       const data = await body(request);

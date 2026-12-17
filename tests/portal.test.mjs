@@ -64,8 +64,9 @@ test("portal fails closed and rejects anonymous and tester access to admin endpo
 });
 test("codes are case sensitive and reject leading, trailing and internal whitespace", async () => {
   const f = await fixture();
+  let invalidSource = 20;
   for (const code of [TESTER.toLowerCase(), " " + TESTER, TESTER + " ", TESTER + "\n", TESTER.slice(0, 6) + "\t" + TESTER.slice(6), [TESTER]]) {
-    assert.equal((await f.call("/login", "POST", { code })).status, 401);
+    assert.equal((await f.call("/login", "POST", { code }, undefined, { "CF-Connecting-IP": "198.51.100." + (++invalidSource) })).status, 401);
   }
   const session = await f.signIn(TESTER);
   assert.ok(session.cookie.startsWith("__Host-tpg_session="));
@@ -195,6 +196,37 @@ test("mod assignments govern navigation, release metadata and existing transfers
   await f.call("/admin/mods", "POST", { id: "future-mod", name: "Future Mod", status: "archived", description: "", limits: {} }, admin);
   assert.equal((await (await f.call("/mods", "GET", undefined, tester)).json()).mods.length, 0);
   assert.equal((await f.call("/portal?mod=future-mod", "GET", undefined, tester)).status, 403);
+});
+test("five invalid attempts block an IP hourly and only an administrator can reset early", async () => {
+  const f=await fixture(), admin=await f.signIn(ADMIN), tester=await f.signIn(TESTER);
+  const ip='198.51.100.77', headers={'CF-Connecting-IP':ip};
+  const attempts=await Promise.all(Array.from({length:10},()=>f.call('/login','POST',{code:'IncorrectLoginCode'},undefined,headers)));
+  assert.equal(attempts.filter(r=>r.status===401).length,5);
+  assert.equal(attempts.filter(r=>r.status===429).length,5);
+  let guard=await f.db.prepare('SELECT * FROM portal_login_guards WHERE ip=?').bind(ip).first();
+  assert.equal(guard.hour_failures,5);assert.equal(guard.day_failures,5);assert.equal(guard.pending,0);
+  assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,429);
+  assert.equal((await f.call('/admin/login-limits/reset','POST',{ip,period:'all'},tester)).status,403);
+  assert.equal((await f.call('/admin/login-limits/reset','POST',{ip,period:'all'},admin)).status,200);
+  assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,200);
+  const record=await f.db.prepare("SELECT * FROM portal_audit WHERE action='login_limits_reset'").first();
+  assert.equal(record.ip,'198.51.100.10');assert.ok(record.after_json.includes(ip));
+});
+test("successful login clears hourly failures while twelve cumulative daily failures remain locked", async () => {
+  const f=await fixture(),admin=await f.signIn(ADMIN),ip='198.51.100.88',headers={'CF-Connecting-IP':ip};
+  for(let round=0;round<3;round++) {
+    for(let i=0;i<4;i++) assert.equal((await f.call('/login','POST',{code:'IncorrectLoginCode'},undefined,headers)).status,401);
+    if(round<2) {
+      assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,200);
+      const guard=await f.db.prepare('SELECT * FROM portal_login_guards WHERE ip=?').bind(ip).first();
+      assert.equal(guard.hour_failures,0);assert.equal(guard.day_failures,4*(round+1));
+    }
+  }
+  assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,429);
+  await f.call('/admin/login-limits/reset','POST',{ip,period:'hour'},admin);
+  assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,429);
+  await f.call('/admin/login-limits/reset','POST',{ip,period:'all'},admin);
+  assert.equal((await f.call('/login','POST',{code:TESTER},undefined,headers)).status,200);
 });
 test("Eastern date boundaries handle spring and fall daylight saving changes", () => {
   assert.equal(easternMidnight("2026-03-08"), "2026-03-08T05:00:00.000Z");

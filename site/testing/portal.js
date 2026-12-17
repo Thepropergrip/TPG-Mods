@@ -93,6 +93,7 @@ async function navigate() {
     if (page === "portal") await loadPortal();
     if (page === "testers") { accounts = (await api("/admin/accounts")).accounts; renderTesters(); }
     if (page === "settings" || page === "content") {
+      if (page === "settings") await loadLoginLimits();
       config = await api(modPath("/admin/settings"));
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
       $("#priority-edit-title").value = config.priorityTitle;
@@ -134,6 +135,11 @@ function editMod(id) {
     } catch (error) { $("#mod-form .form-error").textContent = error.message; }
   };
 }
+async function loadLoginLimits() {
+  const result = await api('/admin/login-limits?ip=' + encodeURIComponent($('#login-limit-ip').value));
+  $('#login-limit-list').innerHTML = result.records.map(row => '<article class="login-guard-row"><div><strong>' + text(row.ip) + '</strong><p class="small">Hourly failures · ' + row.hourFailures + '/5 · Daily failures · ' + row.dayFailures + '/12</p><p class="small">Last activity · ' + eastern(row.updatedAt) + '</p></div><div class="row"><button class="btn" data-login-reset="hour" data-ip="' + text(row.ip) + '">Reset hourly</button><button class="btn" data-login-reset="all" data-ip="' + text(row.ip) + '">Reset both limits</button></div></article>').join('') || '<p class="small">No matching login records.</p>';
+}
+$('#login-limit-search').onsubmit = async event => { event.preventDefault();try { await loadLoginLimits(); } catch(error) { message(error.message,true); } };
 function renderTesters() {
   const query = $("#tester-search").value.toLowerCase();
   $("#tester-list").innerHTML = accounts.filter(a => (a.name + " " + a.status).toLowerCase().includes(query)).map(a =>
@@ -299,6 +305,10 @@ document.addEventListener("click", event => {
   if (button.dataset.editAccount) editAccount(button.dataset.editAccount);
   if (button.dataset.editRelease) releaseEditor(button.dataset.editRelease);
   if (button.dataset.editMod) editMod(button.dataset.editMod);
+  if (button.dataset.loginReset) {
+    button.disabled = true;
+    api('/admin/login-limits/reset', { method:'POST',body:{ip:button.dataset.ip,period:button.dataset.loginReset} }).then(loadLoginLimits).then(() => message('Login limits reset.')).catch(error => message(error.message,true)).finally(() => { button.disabled=false; });
+  }
 });
 window.addEventListener("hashchange", () => navigate());
 try { signedIn(await api("/me")); await navigate(); } catch { showLogin(); }

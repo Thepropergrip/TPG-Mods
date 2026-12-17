@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS portal_login_guards(ip TEXT PRIMARY KEY,hour_failures INTEGER NOT NULL DEFAULT 0,day_failures INTEGER NOT NULL DEFAULT 0,hour_expires TEXT NOT NULL,day TEXT NOT NULL,pending INTEGER NOT NULL DEFAULT 0,pending_until TEXT NOT NULL,updated_at TEXT NOT NULL);

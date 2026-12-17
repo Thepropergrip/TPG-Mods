@@ -44,7 +44,8 @@ export async function checkFiles(root, manifest, progress = () => {}) {
   let completed = 0;
   for (const entry of manifest.files) {
     const file = await maybeFile(root, entry.path);
-    if (!file || file.size !== entry.size || await hash(file) !== entry.sha256) changed.push(entry);
+    if (!file) changed.push({ ...entry, comparison: 'missing' });
+    else if (file.size !== entry.size || await hash(file) !== entry.sha256) changed.push({ ...entry, comparison: 'changed' });
     progress(++completed, manifest.files.length);
   }
   return changed;

@@ -22,7 +22,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
   container.innerHTML = '<p>Check your installation and apply the latest files here. No app installation is required. Local file contents stay on your computer.</p>' +
     (supported ? '<ol class="updater-steps"><li>Select your installed <strong>' + escape(modName) + '</strong> folder.</li><li>Review the version and changes.</li><li>Choose a backup folder in Documents, close DCS and install.</li></ol>' : '<p class="notice">Automatic updates need a desktop browser with folder access, such as current Chrome, Edge or Brave. You can check your version by selecting entry.lua below, or use Download full mod for manual installation.</p>') +
     '<div class="row"><button class="btn primary" id="web-choose" ' + (supported ? '' : 'hidden') + '>Choose mod folder</button><label class="btn file-button">Check version from entry.lua<input id="web-version-file" type="file" accept=".lua"></label></div>' +
-    '<p id="web-status" role="status" class="notice">Choose the installed folder containing entry.lua.</p><div id="web-version" class="version-summary"></div><div id="web-notes"></div>' +
+    '<p id="web-status" role="status" class="notice">Choose the installed folder containing entry.lua.</p><div id="web-version" class="version-summary"></div><section id="web-comparison" hidden><h3>Installed files compared with latest</h3><p id="web-comparison-summary"></p><label class="field">Find a file<input type="search" id="web-file-search" placeholder="File name, folder, changed, missing or matching"></label><div id="web-file-list" class="comparison-list"></div><button id="web-more-files" class="textbtn" hidden>Show more files</button></section><details id="web-notes"><summary>Release notes</summary><div id="web-notes-content"></div></details>' +
     '<div id="web-install-setup" hidden><p id="web-required"></p><button class="btn" id="web-backup">Choose backup folder in Documents</button><p id="web-backup-name" class="small"></p><label class="check-label"><input id="web-dcs" type="checkbox">DCS is closed.</label><p class="small">Changed files are backed up before replacement. Custom files and saved captures are preserved. Keep this page open until the update finishes.</p><button id="web-install" class="btn primary" disabled>Install update</button></div>' +
     '<button id="web-restore" class="btn" hidden>Restore previous files</button><p id="web-backup-status" class="small"></p>';
   const $ = selector => container.querySelector(selector);
@@ -37,8 +37,25 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
       if (from.length === to.length && from.length > 1 && from.slice(0,-1).join('.') === to.slice(0,-1).join('.') && /^\d+$/.test(from.at(-1)) && /^\d+$/.test(to.at(-1)) && Number(to.at(-1)) > Number(from.at(-1))) behind = (Number(to.at(-1)) - Number(from.at(-1))) + ' numbered versions behind. Some older release notes are unavailable.';
     }
     $('#web-version').innerHTML = '<p><strong>Installed version</strong> ' + escape(installed) + '</p><p><strong>Latest version</strong> ' + escape(latest?.version || 'Not published') + '</p><p>' + escape(behind) + '</p>';
-    $('#web-notes').innerHTML = '<h3>' + (index === 0 ? 'Latest release notes' : 'Changes since your version') + '</h3>' + releases.slice(0,index > 0 ? index : index === 0 ? 1 : releases.length).map(r => '<h4>Version ' + escape(r.version) + '</h4><ul class="changes-list">' + r.notes.map(n => '<li><strong>' + escape(n.title) + '</strong><p>' + escape(n.text) + '</p></li>').join('') + '</ul>').join('');
+    $('#web-notes-content').innerHTML = '<h3>' + (index === 0 ? 'Latest release notes' : 'Changes since your version') + '</h3>' + releases.slice(0,index > 0 ? index : index === 0 ? 1 : releases.length).map(r => '<h4>Version ' + escape(r.version) + '</h4><ul class="changes-list">' + r.notes.map(n => '<li><strong>' + escape(n.title) + '</strong><p>' + escape(n.text) + '</p></li>').join('') + '</ul>').join('');
   }
+  let comparisonRows = [], visibleFiles = 50;
+  function renderComparison() {
+    const query = $('#web-file-search').value.toLowerCase();
+    const rows = comparisonRows.filter(row => (row.path + ' ' + row.comparison).toLowerCase().includes(query));
+    $('#web-file-list').innerHTML = rows.slice(0,visibleFiles).map(row => '<div class="comparison-row ' + (row.comparison === 'matching' ? '' : 'file-difference') + '"><div><strong>' + escape(row.path.split('/').at(-1)) + '</strong><span class="small">' + escape(row.path) + '</span></div><span class="comparison-state">' + (row.comparison === 'missing' ? 'New / missing in your copy' : row.comparison === 'changed' ? 'Different from latest' : 'Matches latest') + '</span></div>').join('') || '<p>No matching files.</p>';
+    $('#web-more-files').hidden = rows.length <= visibleFiles;
+  }
+  function scannedFiles(candidate, differences) {
+    const results = new Map(differences.map(f => [f.path,f.comparison]));
+    comparisonRows = candidate.files.map(f => ({ path:f.path, comparison:results.get(f.path) || 'matching' })).sort((a,b) => Number(a.comparison === 'matching') - Number(b.comparison === 'matching') || a.path.localeCompare(b.path));
+    visibleFiles = 50; $('#web-file-search').value = ''; $('#web-comparison').hidden = false;
+    const missing = differences.filter(f => f.comparison === 'missing').length;
+    $('#web-comparison-summary').textContent = (differences.length - missing) + ' different · ' + missing + ' new / missing · ' + (candidate.files.length - differences.length) + ' matching. Changed and missing files appear first in yellow.';
+    renderComparison();
+  }
+  $('#web-file-search').oninput = () => { visibleFiles=50;renderComparison(); };
+  $('#web-more-files').onclick = () => { visibleFiles+=100;renderComparison(); };
   const detectVersion = source => source.match(/version\s*=\s*["']([^"']+)["']/)?.[1] || 'Unknown';
   function buttons() {
     $('#web-install').disabled = state.busy || !root || !manifest || !changed.length || !backupParent || !$('#web-dcs').checked;
@@ -63,6 +80,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
     const picker = window.showDirectoryPicker({ id: 'tpg-mod-folder', mode: 'readwrite' });
     run(async () => {
       manifest = null; changed = []; transfer = null; $('#web-install-setup').hidden = true;
+      $('#web-comparison').hidden = true;
       root = await picker;
       const entry = await maybeFile(root, 'entry.lua'); if (!entry || entry.size > 1048576) throw Error('Choose the installed mod folder containing entry.lua.');
       versionReport(detectVersion(await entry.text())); tell('Checking the current release...');
@@ -73,6 +91,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
       if (candidate.root.toLowerCase() !== root.name.toLowerCase() || candidate.version !== releases[0]?.version) throw Error('The selected folder does not match the current mod release.');
       changed = await checkFiles(root, candidate, (done,total) => { if (done % 25 === 0 || done === total) tell('Checking installed files · ' + done + ' of ' + total); });
       manifest = candidate;
+      scannedFiles(candidate, changed);
       $('#web-required').textContent = changed.length + ' files to replace or repair · ' + size(changed.reduce((total,f) => total + f.compressedSize,0)) + ' to download.';
       $('#web-install-setup').hidden = !changed.length;
       tell(changed.length ? 'Check complete. Review the changes, choose a backup folder and close DCS.' : 'All managed files match the latest release.');
@@ -111,7 +130,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
       recovery = { root, transaction }; await recoveryStore(modId,recovery);
       $('#web-restore').hidden = false; $('#web-backup-status').textContent = 'Backup folder · ' + transaction.name;
       await applyFiles(root, transaction, manifest, changed, (done,total) => tell('Installing verified files · ' + done + ' of ' + total));
-      changed = []; versionReport(manifest.version); $('#web-install-setup').hidden = true;
+      changed = []; scannedFiles(manifest,changed); versionReport(manifest.version); $('#web-install-setup').hidden = true;
       tell('Update complete. Installed version ' + manifest.version + '. Previous files are available using Restore previous files.');
       await report('update_completed', { changedCount: 0 });
     } catch (error) { await report('update_failed', { detail: error.message }); throw error; }
