@@ -18,6 +18,7 @@ class SandboxProbe {
         if(!RaiderSandbox.IsContained())throw new Exception("Worker was not contained.");
         var allowed=Path.Combine(root,"allowed.txt");File.WriteAllText(allowed,"Raider content");
         if(File.ReadAllText(allowed)!="Raider content")throw new Exception("Inside read failed.");
+        if(File.Exists(Path.Combine(root,"shared.lua")))File.WriteAllText(Path.Combine(root,"shared.lua"),"independent Raider change");
         bool read=Denied(()=>File.ReadAllText(args[1]));
         bool write=Denied(()=>File.WriteAllText(args[1],"unexpected"));
         bool remove=Denied(()=>File.Delete(args[1]));
@@ -33,8 +34,16 @@ class SandboxProbe {
     }
     if(args[0]=="paths") {
       bool rejected=false;
-      try{RaiderSandbox.CheckTree(args[1]);}catch(Exception ex){rejected=ex.Message.Contains("link");}
+      try{RaiderSandbox.CheckTree(args[1]);}catch(Exception ex){rejected=ex.Message.Contains("link")||ex.Message.Contains("shared files");}
       Console.WriteLine("LinkedTreeRejected="+rejected);return rejected?0:1;
+    }
+    if(args[0]=="prepare"){
+      var attributes=File.GetAttributes(args[2]);string before=Directory.GetAccessControl(Path.GetDirectoryName(args[2])).GetSecurityDescriptorSddlForm(AccessControlSections.Access),fileBefore=File.GetAccessControl(args[2]).GetSecurityDescriptorSddlForm(AccessControlSections.Access),contents=File.ReadAllText(args[2]);
+      int copies=RaiderSandbox.PrepareTree(args[1],null);
+      if(File.GetAttributes(args[2])!=attributes||File.ReadAllText(args[2])!=contents||File.GetAccessControl(args[2]).GetSecurityDescriptorSddlForm(AccessControlSections.Access)!=fileBefore||Directory.GetAccessControl(Path.GetDirectoryName(args[2])).GetSecurityDescriptorSddlForm(AccessControlSections.Access)!=before)throw new Exception("Outside content/permissions changed.");
+      File.WriteAllText(Path.Combine(args[1],"shared.lua"),"independent setup copy");
+      if(File.ReadAllText(args[2])!=contents)throw new Exception("Shared file was not isolated.");
+      Console.WriteLine("PrivateCopies="+copies+";OutsideContentAndPermissionsPreserved=True");return copies>0?0:1;
     }
     if(args[0]=="root") {
       bool rejected=false;try{RaiderSandbox.ValidateRaiderRoot(args[1]);}catch{rejected=true;}

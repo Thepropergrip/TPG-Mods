@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {notesHTML,noteSummary,noteEditorHTML} from '../site/testing/release-notes.js';
+test('changelogs show an explicit concise summary and preserve the full writeup collapsed',()=>{
+ const note={title:'AP Route Mode',summary:'Increased maximum climb rate from 1,000 ft/min to 1,500 ft/min.',text:'Climbs up to 1,500 ft/min. Airspeed and flight limits still apply.'};
+ const html=notesHTML([note]);
+ assert.ok(html.includes('<strong>AP Route Mode:</strong> Increased maximum climb rate from 1,000 ft/min to 1,500 ft/min.'));
+ assert.ok(html.includes('<details class="note-details">'));assert.ok(!html.includes('<details open'));
+ assert.ok(html.indexOf(note.text)>html.indexOf('<summary'));
+});
+test('older entries get one sentence without breaking decimal version numbers',()=>{
+ assert.equal(noteSummary({text:'Updated DCS 2.9.34.31370 compatibility. Older processors remain supported.'}),'Updated DCS 2.9.34.31370 compatibility.');
+ const html=notesHTML([{title:'<script>',summary:'<img src=x>',text:'<iframe>Full details</iframe>'}]);
+ assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));assert.ok(html.includes('&lt;iframe&gt;'));
+ assert.ok(noteEditorHTML({title:'"',summary:'<b>',text:'</textarea><script>'}).includes('&lt;/textarea&gt;'));
+});

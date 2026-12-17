@@ -22,6 +22,17 @@ Set-Acl -LiteralPath $allPackages -AclObject $fileAcl
 $probe = Join-Path $raider 'probe.exe'
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /define:TPG_SANDBOX_TESTS "/out:$probe" (Join-Path $PSScriptRoot 'tests\SandboxProbe.cs') (Join-Path $PSScriptRoot 'Sandbox.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Sandbox probe compilation failed.' }
+New-Item -ItemType HardLink -Path (Join-Path $raider 'shared.lua') -Target $outside | Out-Null
+& $probe prepare $raider $outside
+if($LASTEXITCODE -ne 0){throw 'Private-copy preparation changed an outside file.'}
+$readOnlyRoot=Join-Path $testRoot 'read-only-case'
+$readOnlySource=Join-Path $testRoot 'readonly-source.txt'
+New-Item -ItemType Directory $readOnlyRoot | Out-Null
+Set-Content -LiteralPath $readOnlySource -Value 'Readonly shared original'
+(Get-Item -LiteralPath $readOnlySource).IsReadOnly=$true
+New-Item -ItemType HardLink -Path (Join-Path $readOnlyRoot 'shared.lua') -Target $readOnlySource | Out-Null
+& $probe prepare $readOnlyRoot $readOnlySource
+if($LASTEXITCODE -ne 0){throw 'Readonly shared-file preparation failed.'}
 & $probe $raider $outside $allPackages $siblingFile
 if ($LASTEXITCODE -ne 0) { throw "Sandbox test failed with exit $LASTEXITCODE. Inspect $raider" }
 $result = Get-Content -LiteralPath (Join-Path $raider 'result.txt') -Raw

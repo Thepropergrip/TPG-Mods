@@ -100,6 +100,12 @@ export async function companionRoute(request,env,ctx,path,deps) {
  }
  if(request.method!=='POST')reject(405,'Method not allowed');
  const data=await body(request,950000);
+ if(!agent&&data.renewLink===true){
+  if(job.stage!=='waiting'||job.agent_hash)reject(409,'The helper has already connected');
+  const ticket=randomToken(),changed=await db.prepare("UPDATE portal_companion_jobs SET ticket_hash=?,ticket_expires=?,updated_at=? WHERE id=? AND stage='waiting' AND agent_hash IS NULL AND ticket_hash=?").bind(await hash(ticket),new Date(Math.min(Date.now()+5*60000,Date.parse(job.expires_at))).toISOString(),now,id,job.ticket_hash).run();
+  if(!changed.meta.changes)reject(409,'The helper has already connected');
+  return response({launch:'tpg-raider://start?ticket='+ticket,setup:'/testing/api/companion/setup/'+id+'?ticket='+ticket});
+ }
  if(agent&&data.download) {
   if(!['manifest',job.mode==='mod'?'update':'kneeboard'].includes(data.download))reject(403,'Download Failed');
   const grantId=await grant(job,auth,data.download);

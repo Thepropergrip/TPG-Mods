@@ -1,5 +1,6 @@
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
+import { notesHTML,noteEditorHTML } from './release-notes.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
@@ -53,9 +54,6 @@ function dialog(title, html) {
   if (!$("#modal").open) $("#modal").showModal();
 }
 function close() { if (!updaterUI?.busy) { updaterUI?.dispose?.();$("#modal").close(); updaterUI = null; } }
-function notesHTML(items) {
-  return items.map(note => "<li><strong>" + text(note.title) + "</strong><p>" + text(note.text) + "</p></li>").join("");
-}
 async function loadPortal() {
   if (!modId) { $("#portal-view .stack").hidden = true; return; }
   $("#portal-view .stack").hidden = false;
@@ -183,18 +181,17 @@ function releaseEditor(id) {
   const release = releases.find(item => item.id === id);
   const notes = release ? JSON.parse(release.notes_json) : [];
   const artifacts = release ? JSON.parse(release.artifacts_json) : {};
-  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><label class="field">Release notes<textarea id="release-notes" rows="7" placeholder="Heading | Description, one entry per line"></textarea></label><p class="small">Use Heading | Description on each line.</p><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + kind + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
+  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><h3 class="notes-editor-title">Release notes</h3><p class="small">Use a short title and one sentence that states what changed. Include amounts or before/after values when useful. Full details stay collapsed for testers.</p><div id="release-note-entries"></div><button class="btn" id="add-release-note" type="button">Add change</button><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + kind + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
   $("#release-status-edit").value = release?.status || "draft";
-  $("#release-notes").value = notes.map(note => note.title + " | " + note.text).join("\n");
+  $("#release-note-entries").innerHTML = notes.map(noteEditorHTML).join("");
+  $("#add-release-note").onclick = () => $("#release-note-entries").insertAdjacentHTML("beforeend",noteEditorHTML());
+  $("#release-note-entries").onclick = event => { if(event.target.closest("[data-remove-note]"))event.target.closest("[data-note-editor]").remove(); };
   $("#release-form").onsubmit = async event => {
     event.preventDefault();
     try {
       const files = {};
       for (const kind of ["full", "update", "kneeboard", "manifest", "updater"]) if ($("#file-" + kind).value) files[kind] = { driveId: $("#file-" + kind).value, size: Number($("#size-" + kind).value), sha256: $("#hash-" + kind).value };
-      const entries = $("#release-notes").value.split("\n").filter(line => line.trim()).map(line => {
-        const separator = line.indexOf("|");
-        return separator < 0 ? { title: line.trim(), text: "" } : { title: line.slice(0, separator).trim(), text: line.slice(separator + 1).trim() };
-      });
+      const entries = $$("[data-note-editor]",$("#release-note-entries")).map(row => ({title:$("[data-note-title]",row).value.trim(),summary:$("[data-note-summary]",row).value.trim(),text:$("[data-note-details]",row).value.trim() || $("[data-note-summary]",row).value.trim()}));
       await api("/admin/releases", { method: "POST", body: { id: release?.id, modId, version: $("#release-version").value, variant: $("#release-variant").value, status: $("#release-status-edit").value, notes: entries, artifacts: files } });
       close(); await navigate(); message("Release saved.");
     } catch (error) { $(".form-error", $("#release-form")).textContent = error.message; }

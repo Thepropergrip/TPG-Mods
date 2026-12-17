@@ -139,12 +139,13 @@ internal sealed class CompanionApp:Form {
     return RaiderSandbox.SavedGamesPath();
   }
   static void Install(string root){
-    RaiderSandbox.CheckTree(root);var directory=Engine.Target(root,CompanionWorker.Tools);Directory.CreateDirectory(directory);
-    string target=Engine.Target(root,CompanionWorker.Tools+"/"+Exe),own=Application.ExecutablePath;
-    if(!String.Equals(Path.GetFullPath(own),target,StringComparison.OrdinalIgnoreCase))File.Copy(own,target,true);
-    using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Classes\tpg-raider")){
-      key.SetValue("","TPG Raider tools");key.SetValue("URL Protocol","");
-      using(var command=key.CreateSubKey(@"shell\open\command"))command.SetValue("",RaiderSandbox.Quote(target)+" \"%1\"");
+    Engine.DcsClosed();
+    using(var preparing=new Form{Text="TPG Raider Updater Tool",Size=new Size(500,160),StartPosition=FormStartPosition.CenterScreen,ControlBox=false,Font=new Font("Segoe UI",10)}){
+      var label=new Label{Dock=DockStyle.Fill,Padding=new Padding(20),Text="Preparing Raider files for safe updates..."};preparing.Controls.Add(label);preparing.Show();Application.DoEvents();
+      try{
+        string target=CompanionSetup.PrepareAndCopy(root,Application.ExecutablePath,(done,total)=>{label.Text="Preparing independent Raider files: "+done+" of "+total+". Other copies are kept unchanged.";Application.DoEvents();});
+        using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Classes\tpg-raider"))CompanionSetup.Register(key,target);
+      }finally{preparing.Close();}
     }
   }
   static string Ticket(string[] args){

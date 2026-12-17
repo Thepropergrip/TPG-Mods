@@ -1,7 +1,7 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={matching:'Matches latest',changed:'Different / needs replacement',missing:'New / missing',safety:'DLL safety replacement',present:'Filename present'};
 export function mountCompanion(container,{api,modId,mode='mod',releases=[]}){
- const state={busy:false};let job,timer,disposed=false,rows=[],shown=50,last='',polling=false;
+ const state={busy:false};let job,timer,disposed=false,rows=[],shown=50,last='',polling=false,refreshAt=0;
  const kb=mode==='kneeboard',windows=/Windows/i.test(navigator.userAgent);
  container.innerHTML='<section class="process-panel"><p class="process-label">Automatic install</p><h3>'+(kb?'Add or replace Raider kneeboards':'Auto Update or Repair')+'</h3><p>'+(kb?'Checks Raider’s KNEEBOARD folder. Add keeps pages with existing filenames. Overwrite replaces current-release pages and keeps other pages.':'Checks your Raider installation and downloads only the files it needs. Kneeboards are left alone.')+'</p><ol class="updater-steps"><li>Close DCS. First use only: download and open <strong>TPG Raider Updater Tool.exe</strong> to complete setup.</li><li>Choose <strong>Open Raider Update Tool</strong> below. Allow your browser to open it if asked.</li><li>Review the comparison here, then choose an install action.</li></ol><p class="small">The same helper handles mod updates and kneeboards. Keep its window open. It stores backups inside Raider.</p><div class="helper-download"><p><strong>First Use? Download the Raider Updater below:</strong></p><a class="btn" data-helper-setup hidden>Download Raider Update Tool</a><p class="small">First use or a tool update: download and open the EXE.</p></div><div class="row helper-launch"><a class="btn primary" data-helper-open hidden>Open Raider Update Tool</a><button class="textbtn" data-helper-new>Start a new check</button></div><p data-helper-status class="notice" role="status">Preparing your check...</p><p data-helper-version class="version-summary"></p><section data-helper-comparison hidden><h3>What this check found</h3><p data-helper-summary></p><label class="field">Find a file<input data-helper-filter type="search" placeholder="Filename, missing, different or matching"></label><div data-helper-files class="comparison-list"></div><button class="textbtn" data-helper-more hidden>Show more files</button></section><div class="helper-actions">'+(kb?'<button class="btn primary" data-helper-command="add" disabled>Add missing filenames</button><button class="btn" data-helper-command="overwrite" disabled>Overwrite current-release pages</button>':'<button class="btn primary" data-helper-command="apply" disabled>Apply update or repair</button>')+'<button class="btn" data-helper-command="restore" disabled>Restore previous files</button></div><p class="small" data-helper-explanation>The install buttons become available after the helper connects and finishes its check.</p></section>';
  const $=selector=>container.querySelector(selector),status=text=>{$('[data-helper-status]').textContent=text;};
@@ -16,6 +16,9 @@ export function mountCompanion(container,{api,modId,mode='mod',releases=[]}){
   try{
    const value=await api('/companion/jobs/'+job.id),report=value.report;
    if(disposed)return;
+   if(value.stage==='waiting'&&Date.now()>=refreshAt){
+    try{const links=await api('/companion/jobs/'+job.id,{method:'POST',body:{renewLink:true}});if(!disposed){$('[data-helper-open]').href=links.launch;$('[data-helper-setup]').href=links.setup;}refreshAt=Date.now()+240000;}catch{}
+   }
    state.busy=value.pending||['downloading','installing'].includes(value.stage);
    if(value.offline){status('Raider tools are no longer connected. Select Start a new check, then open the helper again.');state.busy=false;}
    else status(report.message||(value.stage==='waiting'?'Complete first-use setup if needed, then choose Open Raider Update Tool to start this check.':'Checking Raider files...'));
@@ -40,7 +43,7 @@ export function mountCompanion(container,{api,modId,mode='mod',releases=[]}){
   if(state.busy)return;clearInterval(timer);rows=[];last='';$('[data-helper-comparison]').hidden=true;
   container.querySelectorAll('[data-helper-command]').forEach(b=>b.disabled=true);
   if(!windows){status('Automatic installation requires a Windows PC with DCS. Regular downloads remain available.');return;}
-  try{job=await api('/companion/jobs',{method:'POST',body:{modId,mode}});if(disposed)return;$('[data-helper-open]').href=job.launch;$('[data-helper-open]').hidden=false;$('[data-helper-setup]').href=job.setup;$('[data-helper-setup]').hidden=false;status('Complete first-use setup if needed, then choose Open Raider Update Tool to start this check.');timer=setInterval(poll,3000);await poll();}catch(error){status(error.message);}
+  try{job=await api('/companion/jobs',{method:'POST',body:{modId,mode}});refreshAt=Date.now()+240000;if(disposed)return;$('[data-helper-open]').href=job.launch;$('[data-helper-open]').hidden=false;$('[data-helper-setup]').href=job.setup;$('[data-helper-setup]').hidden=false;status('Complete first-use setup if needed, then choose Open Raider Update Tool to start this check.');timer=setInterval(poll,3000);await poll();}catch(error){status(error.message);}
  }
  $('[data-helper-new]').onclick=start;
  $('[data-helper-filter]').oninput=()=>{shown=50;display();};$('[data-helper-more]').onclick=()=>{shown+=100;display();};

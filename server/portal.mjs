@@ -317,7 +317,7 @@ async function driveRoute(request, env, ctx, path) {
 }
 function validateRelease(data, existing) {
   if (typeof data.version !== "string" || !/^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}$/.test(data.version)) reject(400, "Enter a version");
-  if (!Array.isArray(data.notes) || data.notes.length > 100 || data.notes.some(note => typeof note.title !== "string" || typeof note.text !== "string" || note.title.length > 120 || note.text.length > 2000)) reject(400, "Invalid release notes");
+  if (!Array.isArray(data.notes) || data.notes.length > 100 || data.notes.some(note => !note || typeof note.title !== "string" || typeof note.text !== "string" || note.title.length > 120 || note.text.length > 2000 || (note.summary!==undefined&&(typeof note.summary!=="string"||!note.summary.trim()||note.summary.length>300||/[\r\n]/.test(note.summary))))) reject(400, "Invalid release notes");
   if (!["draft", "published", "withdrawn"].includes(data.status)) reject(400, "Invalid release status");
   const artifacts = data.artifacts || {};
   for (const [kind, item] of Object.entries(artifacts)) {

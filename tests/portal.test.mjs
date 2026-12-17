@@ -286,3 +286,12 @@ test('helper reports reject absolute and escaping paths and unsupported states',
  assert.deepEqual(cleanCompanionReport({stage:'analyzed',rows:[{path:'bin/test.dll',status:'safety',bytes:12}]}).rows,[{path:'bin/test.dll',status:'safety',bytes:12}]);
 });
 
+
+test('waiting helper links renew during setup while old tickets stop working',async()=>{
+ const f=await helperFixture();
+ const refreshed=await f.call('/companion/jobs/'+f.job.id,'POST',{renewLink:true},f.tester);assert.equal(refreshed.status,200);
+ const next=await refreshed.json(),ticket=new URL(next.launch).searchParams.get('ticket');assert.notEqual(ticket,f.ticket);
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).status,401);
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket,protocol:2,helperHash:'a'.repeat(64)})).status,200);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{renewLink:true},f.tester)).status,409);
+});

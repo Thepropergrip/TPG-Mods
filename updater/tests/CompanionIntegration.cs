@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
 class CompanionIntegration {
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string link,string existing,IntPtr security);
  static string root,exe,profile,local;static Manifest manifest;
  static void Need(bool value,string message){if(!value)throw new Exception(message);}
  static CompanionReport Worker(string mode,string command){
@@ -26,9 +29,15 @@ class CompanionIntegration {
   AppContext.SetSwitch("Switch.System.IO.BlockLongPaths",false);
   profile="TPG.Raider.Integration."+Guid.NewGuid().ToString("N");
   try{
-   root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);Directory.CreateDirectory(Engine.Target(root,CompanionWorker.Tools));exe=Engine.Target(root,CompanionWorker.Tools+"/TPG-Raider-Tools.exe");File.Copy(args[1],exe);
+   root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);Directory.CreateDirectory(Engine.Target(root,CompanionWorker.Tools));
    manifest=Engine.Verify(File.ReadAllText(args[2]));local=Guid.NewGuid().ToString("N");var job=CompanionWorker.JobPath(root,local);Directory.CreateDirectory(job);File.Copy(args[2],Engine.Target(job,"manifest.json"));
    foreach(var f in manifest.files.Where(f=>!CompanionWorker.Kneeboard(f.path)))Bytes(f,args[3],Engine.Target(root,f.path));
+   var linkedEntry=manifest.files.First(f=>f.path!="entry.lua"&&f.path.EndsWith(".lua"));
+   var linkedPath=Engine.Target(root,linkedEntry.path);string outside=Path.Combine(Path.GetDirectoryName(root),"shared-source.lua");File.Copy(linkedPath,outside);string outsideHash=Engine.Hash(outside),outsideAcl=File.GetAccessControl(outside).GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access);File.Delete(linkedPath);Need(CreateHardLink(linkedPath,outside,IntPtr.Zero),"Could not create linked fixture");
+   exe=CompanionSetup.PrepareAndCopy(root,args[1],null);Need(Engine.Hash(exe)==Engine.Hash(args[1]),"Setup did not copy the actual production EXE");
+   string registration=@"Software\TPG\PortalSelfTests\"+Guid.NewGuid().ToString("N");
+   try{using(var key=Registry.CurrentUser.CreateSubKey(registration)){CompanionSetup.Register(key,exe);using(var command=key.OpenSubKey(@"shell\open\command"))Need(Convert.ToString(command.GetValue(""))==RaiderSandbox.Quote(exe)+" \"%1\"","Launch registration was not quoted correctly");}}finally{Registry.CurrentUser.DeleteSubKeyTree(registration,false);}
+   string ticket=new string('T',43);Need(RaiderLaunchLink.Ticket(new[]{"tpg-raider://start?ticket="+ticket},exe)==ticket,"Installed-tool handoff lost its one-use ticket");
    string entry=Engine.Target(root,"entry.lua");File.WriteAllText(entry,File.ReadAllText(entry).Replace(manifest.version,"0.49.15"));
    var lua=manifest.files.First(f=>f.path!="entry.lua"&&f.path.EndsWith(".lua"));File.WriteAllText(Engine.Target(root,lua.path),"broken lua");
    var absent=manifest.files.Last(f=>f.path!="entry.lua"&&f.path.EndsWith(".lua"));File.Delete(Engine.Target(root,absent.path));
@@ -39,7 +48,8 @@ class CompanionIntegration {
    Worker("kneeboard","restore");Need(kb.Skip(1).All(f=>!File.Exists(Engine.Target(root,f.path))),"KB restore did not remove new pages");
    kbscan=Worker("kneeboard","analyze");Pack("kneeboard","overwrite",kbscan,args[4]);Worker("kneeboard","overwrite");foreach(var f in kb)Need(Engine.Hash(Engine.Target(root,f.path))==f.sha256,"Overwrite did not match current page");Need(File.ReadAllText(Engine.Target(root,"KNEEBOARD/custom.png"))=="custom page","Overwrite removed custom page");
    Worker("mod","restore");Need(File.ReadAllText(entry).Contains("0.49.15"),"Mod restore failed");Need(File.ReadAllText(Engine.Target(root,lua.path))=="broken lua","Restore lost original Lua");
-   Console.WriteLine("PASS: real production worker inside LPAC; Lua version; all non-DLL differences; 29 DLLs; selective range install; KB preservation; filename add; full-page overwrite; custom preservation; mod/KB restore.");return 0;
+   Need(Engine.Hash(outside)==outsideHash&&File.GetAccessControl(outside).GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access)==outsideAcl,"Setup/update/restore changed the linked outside original");
+   Console.WriteLine("PASS: shared-file setup; verified EXE installation; Windows launch registration in a disposable test key; URI pairing; production worker LPAC scan; Lua version; 29 DLLs; selective repair; KB add/overwrite; custom preservation; mod/KB restore; outside original and permissions unchanged.");return 0;
   }catch(Exception ex){Console.WriteLine(ex);return 1;}finally{RaiderSandbox.DeleteAppContainerProfile(profile);}
  }
 }

@@ -7,6 +7,8 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using System.Security.Cryptography;
 
 // Windows enforces the worker's file boundary. The small launcher remains trusted
 // to choose the Raider folder, grant its SID access and start this worker.
@@ -24,6 +26,8 @@ internal static class RaiderSandbox {
   [StructLayout(LayoutKind.Sequential)] struct FileInformation { public uint attributes; public System.Runtime.InteropServices.ComTypes.FILETIME created,accessed,written; public uint volume,sizeHigh,sizeLow,links,indexHigh,indexLow; }
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern SafeFileHandle CreateFile(string path,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
   [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetFileInformationByHandle(SafeFileHandle handle,out FileInformation info);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool MoveFileEx(string source,string target,uint flags);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetFileInformationByHandle(SafeFileHandle file,int kind,IntPtr information,uint size);
   [DllImport("userenv.dll", CharSet=CharSet.Unicode)] static extern int CreateAppContainerProfile(string name,string display,string description,IntPtr capabilities,uint count,out IntPtr sid);
   [DllImport("userenv.dll", CharSet=CharSet.Unicode)] static extern int DeriveAppContainerSidFromAppContainerName(string name,out IntPtr sid);
   [DllImport("userenv.dll", CharSet=CharSet.Unicode)] internal static extern int DeleteAppContainerProfile(string name);
@@ -71,24 +75,62 @@ internal static class RaiderSandbox {
     return b.Append('\\',slashes*2).Append('"').ToString();
   }
   internal static void CheckTree(string root) {
+    InspectTree(root,null);
+  }
+  static void InspectTree(string root,List<string> shared) {
     root=Path.GetFullPath(root);
     // Check parents as well: a redirected Saved Games folder is not silently trusted.
     for(string p=root;!String.IsNullOrEmpty(p);p=Path.GetDirectoryName(p))
       if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new Exception("Raider must be in a regular folder, without links or junctions.");
-    CheckChildren(root);
+    CheckChildren(root,shared);
   }
-  static void CheckChildren(string folder) {
+  static void CheckChildren(string folder,List<string> shared) {
     if(folder.Length>=240&&!folder.StartsWith(@"\\?\",StringComparison.Ordinal))folder=@"\\?\"+folder;
     foreach(string item in Directory.EnumerateFileSystemEntries(folder)) {
       string path=item.Length>=240&&!item.StartsWith(@"\\?\",StringComparison.Ordinal)?@"\\?\"+item:item;
       var attributes=File.GetAttributes(path);
       if((attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("The Raider folder contains a link or junction. Setup stopped.");
-      if((attributes&FileAttributes.Directory)!=0){CheckChildren(path);continue;}
+      if((attributes&FileAttributes.Directory)!=0){CheckChildren(path,shared);continue;}
       using(var handle=CreateFile(path,0,7,IntPtr.Zero,3,0x00200000,IntPtr.Zero)) {
         FileInformation info;if(handle.IsInvalid||!GetFileInformationByHandle(handle,out info))throw new Win32Exception();
-        if(info.links!=1)throw new Exception("The Raider folder contains a hard-linked file. Setup stopped.");
+        if(info.links!=1){if(shared==null)throw new Exception("Raider has shared files that need preparation. Close this tool and open it again to prepare them.");shared.Add(path);}
       }
     }
+  }
+  internal static int PrepareTree(string root,Action<int,int> progress) {
+    var shared=new List<string>();InspectTree(root,shared);
+    int done=0;
+    foreach(var path in shared){
+      string temporary=Path.Combine(Path.GetDirectoryName(path),".tpg-private-"+Guid.NewGuid().ToString("N")+".tmp");
+      try {
+        // Work only on the directory entry inside Raider. Never change the old
+        // file object's ACL/attributes: its other names can be outside Raider.
+        var modified=File.GetLastWriteTimeUtc(path);
+        using(var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+          using(var output=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None)){input.CopyTo(output);output.Flush(true);}
+          input.Position=0;string sourceHash,targetHash;
+          using(var sha=SHA256.Create())sourceHash=BitConverter.ToString(sha.ComputeHash(input));
+          using(var copy=File.OpenRead(temporary))using(var sha=SHA256.Create())targetHash=BitConverter.ToString(sha.ComputeHash(copy));
+          if(sourceHash!=targetHash)throw new IOException("A private Raider copy could not be verified.");
+        }
+        File.SetLastWriteTimeUtc(temporary,modified);
+        if(!MoveFileEx(temporary,path,1|8)){
+          if((File.GetAttributes(path)&FileAttributes.ReadOnly)==0)throw new Win32Exception();
+          // Ignore the destination's readonly flag for this directory entry only;
+          // do not clear attributes on the shared original object.
+          var name=Encoding.Unicode.GetBytes(path);int nameOffset=IntPtr.Size==8?20:12;
+          IntPtr info=Marshal.AllocHGlobal(nameOffset+name.Length+2);
+          try{
+            for(int n=0;n<nameOffset;n++)Marshal.WriteByte(info,n,0);
+            Marshal.WriteInt32(info,0,0x41);Marshal.WriteInt32(info,nameOffset-4,name.Length);Marshal.Copy(name,0,IntPtr.Add(info,nameOffset),name.Length);Marshal.WriteInt16(info,nameOffset+name.Length,0);
+            using(var handle=CreateFile(temporary,0x10000,7,IntPtr.Zero,3,0x00200000,IntPtr.Zero))
+              if(handle.IsInvalid||!SetFileInformationByHandle(handle,22,info,(uint)(nameOffset+name.Length+2)))throw new Win32Exception();
+          }finally{Marshal.FreeHGlobal(info);}
+        }
+        done++;if(progress!=null)progress(done,shared.Count);
+      } finally {if(File.Exists(temporary))File.Delete(temporary);}
+    }
+    CheckTree(root);return done;
   }
   internal static int Run(string root,string executable,string[] args) {
     root=ValidateRaiderRoot(root);
