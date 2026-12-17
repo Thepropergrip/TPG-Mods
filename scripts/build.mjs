@@ -1,4 +1,5 @@
-import { cp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile, readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { at, project, readJson, writeJson } from './lib.mjs';
 import { check } from './check.mjs';
 import { loadStats } from './stats.mjs';
@@ -26,6 +27,17 @@ await check();
 await rm(at('dist'), { recursive: true, force: true });
 await mkdir(at('dist'), { recursive: true });
 await cp(at('site'), at('dist'), { recursive: true });
+// Version the entire portal module graph together. Existing browser caches must
+// not pair a new page with an older updater or kneeboard module.
+const portalAssets=(await readdir(at('site/testing'))).filter(n=>/\.(js|css)$/.test(n)).sort();
+const portalHash=createHash('sha256');
+for(const name of portalAssets)portalHash.update(name+'\0').update(await readFile(at('site/testing',name)));
+const portalBuild=portalHash.digest('hex').slice(0,16);
+for(const name of portalAssets.filter(n=>n.endsWith('.js'))){
+ const source=await readFile(at('site/testing',name),'utf8');
+ await writeFile(at('dist/testing',name),source.replace(/(from\s+['"])(\.\/[^'"]+\.js)(['"])/g,'$1$2?build='+portalBuild+'$3'));
+}
+await writeFile(at('dist/testing/index.html'),(await readFile(at('site/testing/index.html'),'utf8')).replace(/(\/testing\/portal\.(?:js|css))(["'])/g,'$1?build='+portalBuild+'$2'));
 await writeFile(at('dist/404.html'), withFooter(await readFile(at('dist/404.html'), 'utf8')));
 const config = await project();
 if (!config.launchReady) {
