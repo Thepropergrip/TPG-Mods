@@ -39,6 +39,7 @@ export async function verifyManifest(envelope, publicKey = signingKey) {
   }
   if (manifest.kneeboard) {
     const kb = manifest.kneeboard, names = new Set();
+    if (kb.profileFolders && (!Array.isArray(kb.profileFolders) || kb.profileFolders.length > 10 || kb.profileFolders.some(name => safeParts(name).length !== 1))) throw Error('Invalid kneeboard folder information.');
     if (!Number.isSafeInteger(kb.archiveSize) || kb.archiveSize <= 0 || !Array.isArray(kb.files) || kb.files.length > 1000) throw Error('Invalid kneeboard manifest.');
     for (const file of kb.files) {
       if (safeParts(file.path).length !== 1 || names.has(file.path.toLowerCase()) || !/^[a-f0-9]{64}$/.test(file.sha256) || ![0,8].includes(file.method) || ![file.size,file.offset,file.compressedSize].every(n => Number.isSafeInteger(n) && n >= 0) || file.size > 104857600 || file.offset > kb.archiveSize-file.compressedSize) throw Error('Invalid kneeboard file information.');

@@ -4,6 +4,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { safeParts, verifyManifest, hash, checkFiles, stageFile, applyFiles, restoreFiles, maybeFile, readJournal, modFilesOnly } from '../site/testing/updater-engine.js';
 import { selectedZip } from '../site/testing/zip-download.js';
+import { findModFolder, findKneeboardFolders } from '../site/testing/dcs-location.js';
 
 class Directory {
   constructor(name, state = { files: new Map(), directories: new Set(['']), fail: null }, prefix = '') { this.name = name; this.state = state; this.prefix = prefix; }
@@ -98,4 +99,11 @@ test('selected kneeboard downloads produce a standard ZIP containing only select
   while(view.getUint32(offset,true)===0x04034b50){const length=view.getUint16(offset+26,true),size=view.getUint32(offset+18,true);entries.push({name:decoder.decode(archive.slice(offset+30,offset+30+length)),text:decoder.decode(archive.slice(offset+30+length,offset+30+length+size))});offset+=30+length+size;}
   assert.deepEqual(entries,[{name:'Guide.png',text:'first page'},{name:'Second.png',text:'second page'}]);
   assert.equal(view.getUint32(offset,true),0x02014b50);assert.equal(view.getUint16(archive.length-12,true),2);
+});
+test('selecting a DCS profile locates its mod and personal kneeboards without an entry-file picker', async () => {
+  const profile=new Directory('DCS');await profile.put('Mods/aircraft/Test_Mod/entry.lua','current');await profile.put('Kneeboard/Test_Type/personal.png','my page');await profile.put('Mods/aircraft/Test_Mod/KNEEBOARD/default.png','mod page');
+  const mod=await findModFolder(profile,'Test_Mod');assert.equal(await (await maybeFile(mod,'entry.lua')).text(),'current');
+  const folders=await findKneeboardFolders(profile,{root:'Test_Mod',kneeboard:{profileFolders:['Test_Type','Test_Mod']}});
+  assert.equal(folders.length,2);assert.equal(await (await maybeFile(folders[0].handle,'personal.png')).text(),'my page');
+  await assert.rejects(()=>findModFolder(new Directory('DCS World'),'Test_Mod'),/Saved Games/);
 });

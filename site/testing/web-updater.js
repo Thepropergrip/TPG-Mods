@@ -1,4 +1,5 @@
 import { verifyManifest, checkFiles, maybeFile, stageFile, applyFiles, readJournal, restoreFiles, saveJournal, modFilesOnly } from './updater-engine.js';
+import { chooseDcsFolder, findModFolder, hasDcsFolder } from './dcs-location.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const size = bytes => (bytes / 1048576).toFixed(1) + ' MB';
 export async function recoveryStore(modId, value) {
@@ -20,9 +21,9 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
   let supported = !!window.showDirectoryPicker && typeof DecompressionStream === 'function';
   try { new DecompressionStream('deflate-raw'); } catch { supported = false; }
   container.innerHTML = '<p>Check your installation and apply the latest files here. No app installation is required. Local file contents stay on your computer. Kneeboard files are managed separately and are left alone by this tool.</p>' +
-    (supported ? '<ol class="updater-steps"><li>Select your installed <strong>' + escape(modName) + '</strong> folder.</li><li>Review the version and changes.</li><li>Choose a backup folder in Documents, close DCS and install.</li></ol>' : '<p class="notice">Automatic updates need a desktop browser with folder access, such as current Chrome, Edge or Brave. You can check your version by selecting entry.lua below, or use Download full mod for manual installation.</p>') +
-    '<div class="row"><button class="btn primary" id="web-choose" ' + (supported ? '' : 'hidden') + '>Choose mod folder</button><label class="btn file-button">Check version from entry.lua<input id="web-version-file" type="file" accept=".lua"></label></div>' +
-    '<p id="web-status" role="status" class="notice">Choose the installed folder containing entry.lua.</p><div id="web-version" class="version-summary"></div><section id="web-comparison" hidden><h3>Installed files compared with latest</h3><p id="web-comparison-summary"></p><label class="field">Find a file<input type="search" id="web-file-search" placeholder="File name, folder, changed, missing or matching"></label><div id="web-file-list" class="comparison-list"></div><button id="web-more-files" class="textbtn" hidden>Show more files</button></section><details id="web-notes"><summary>Release notes</summary><div id="web-notes-content"></div></details>' +
+    (supported ? '<ol class="updater-steps"><li>Choose your <strong>Saved Games → DCS</strong> folder. The tool finds ' + escape(modName) + ' automatically.</li><li>Review the actual file comparison.</li><li>Choose a backup folder in Documents, close DCS and install.</li></ol>' : '<p class="notice">Automatic updates need a desktop browser with folder access, such as current Chrome, Edge or Brave. You can check the version label by selecting entry.lua below, or use Download full mod for manual installation.</p>') +
+    '<div class="row"><button class="btn primary" id="web-choose" ' + (supported ? '' : 'hidden') + '>' + (hasDcsFolder()?'Analyze selected DCS folder':'Choose DCS Saved Games folder') + '</button><button class="textbtn" id="web-change-folder" ' + (supported ? '' : 'hidden') + '>Change folder</button>' + (supported ? '' : '<label class="btn file-button">Check version label from entry.lua<input id="web-version-file" type="file" accept=".lua"></label>') + '</div>' +
+    '<p id="web-status" role="status" class="notice">Choose the DCS profile where your mod is installed.</p><div id="web-version" class="version-summary"></div><section id="web-comparison" hidden><h3>Installed files compared with latest</h3><p id="web-comparison-summary"></p><label class="field">Find a file<input type="search" id="web-file-search" placeholder="File name, folder, changed, missing or matching"></label><div id="web-file-list" class="comparison-list"></div><button id="web-more-files" class="textbtn" hidden>Show more files</button></section><details id="web-notes"><summary>Release notes</summary><div id="web-notes-content"></div></details>' +
     '<div id="web-install-setup" hidden><p id="web-required"></p><button class="btn" id="web-backup">Choose backup folder in Documents</button><p id="web-backup-name" class="small"></p><label class="check-label"><input id="web-dcs" type="checkbox">DCS is closed.</label><p class="small">Changed files are backed up before replacement. Custom files and saved captures are preserved. Keep this page open until the update finishes.</p><button id="web-install" class="btn primary" disabled>Apply update or repair</button></div>' +
     '<button id="web-restore" class="btn" hidden>Restore previous files</button><p id="web-backup-status" class="small"></p>';
   const $ = selector => container.querySelector(selector);
@@ -59,7 +60,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
   const detectVersion = source => source.match(/version\s*=\s*["']([^"']+)["']/)?.[1] || 'Unknown';
   function buttons() {
     $('#web-install').disabled = state.busy || !root || !manifest || !changed.length || !backupParent || !$('#web-dcs').checked;
-    for (const selector of ['#web-choose','#web-backup','#web-dcs','#web-version-file','#web-restore']) $(selector).disabled = state.busy;
+    for (const selector of ['#web-choose','#web-change-folder','#web-backup','#web-dcs','#web-version-file','#web-restore']) if ($(selector)) $(selector).disabled = state.busy;
     container.closest('dialog').querySelector('.close').disabled = state.busy;
   }
   async function run(action) {
@@ -70,25 +71,27 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
     catch (error) { if (error.name !== 'AbortError') tell(error.message === 'Download Failed' ? 'Download Failed' : error.message || 'The operation could not be completed.'); }
     finally { state.busy = false; window.removeEventListener('beforeunload', unload); buttons(); }
   }
-  $('#web-version-file').onchange = () => run(async () => {
+  if ($('#web-version-file')) $('#web-version-file').onchange = () => run(async () => {
     const file = $('#web-version-file').files[0]; if (!file) return;
     if (file.name.toLowerCase() !== 'entry.lua' || file.size > 1048576) throw Error('Select entry.lua from the installed mod folder.');
     versionReport(detectVersion(await file.text())); tell('Version checked.'); await report('version_checked');
   });
-  $('#web-choose').onclick = () => {
+  function analyzeLocation(force = false) {
     // Start the picker directly in the button gesture, before any network work.
-    const picker = window.showDirectoryPicker({ id: 'tpg-mod-folder', mode: 'readwrite' });
+    const picker = chooseDcsFolder(force);
     run(async () => {
       manifest = null; changed = []; transfer = null; $('#web-install-setup').hidden = true;
       $('#web-comparison').hidden = true;
-      root = await picker;
-      const entry = await maybeFile(root, 'entry.lua'); if (!entry || entry.size > 1048576) throw Error('Choose the installed mod folder containing entry.lua.');
-      versionReport(detectVersion(await entry.text())); tell('Checking the current release...');
+      const profile = await picker;
+      tell('Finding the current release and installed mod...');
       const grant = await api('/downloads/request', { method: 'POST', body: { kind: 'manifest', modId } });
       const result = await fetch(grant.url, { credentials: 'same-origin', cache: 'no-store' });
       if (!result.ok) throw Error('Download Failed');
       const candidate = modFilesOnly(await verifyManifest(await result.json()));
-      if (candidate.root.toLowerCase() !== root.name.toLowerCase() || candidate.version !== releases[0]?.version) throw Error('The selected folder does not match the current mod release.');
+      root = await findModFolder(profile,candidate.root);
+      const entry = await maybeFile(root,'entry.lua'); if(!entry || entry.size>1048576) throw Error('The installed mod is missing entry.lua. Use Download full mod for a new installation.');
+      versionReport(detectVersion(await entry.text()));
+      if (candidate.version !== releases[0]?.version) throw Error('The current release changed. Close this tool and reopen it.');
       changed = await checkFiles(root, candidate, (done,total) => { if (done % 25 === 0 || done === total) tell('Checking installed files · ' + done + ' of ' + total); });
       manifest = candidate;
       scannedFiles(candidate, changed);
@@ -97,7 +100,9 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
       tell(changed.length ? 'Check complete. Review the changes, choose a backup folder and close DCS.' : 'All managed files match the latest release.');
       await report('files_checked', { changedCount: changed.length });
     });
-  };
+  }
+  $('#web-choose').onclick = () => analyzeLocation();
+  $('#web-change-folder').onclick = () => analyzeLocation(true);
   $('#web-backup').onclick = () => {
     const picker = window.showDirectoryPicker({ id: 'tpg-mod-backups', mode: 'readwrite', startIn: 'documents' });
     run(async () => {
