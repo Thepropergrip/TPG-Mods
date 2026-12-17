@@ -260,6 +260,7 @@ test('helper tickets are single-use, scoped to an authenticated tester, and neve
  const report={stage:'analyzed',installedVersion:'0.49.15',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/guide.png',status:'missing',bytes:100}]};
  assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'POST',report,undefined,headers)).status,200);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'execute'},f.tester)).status,409);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'restore'},f.tester)).status,409);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'apply'},f.tester)).status,409);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'add'},f.tester)).status,200);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'overwrite'},f.tester)).status,409);

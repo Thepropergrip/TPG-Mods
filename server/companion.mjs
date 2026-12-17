@@ -2,8 +2,8 @@ const ID=/^[a-f0-9-]{36}$/;
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const PATH=/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*[\\:\x00-\x1f])[A-Za-z0-9 _().+@!,'\[\]{}%&=;#~^$`|-]+(?:\/[A-Za-z0-9 _().+@!,'\[\]{}%&=;#~^$`|-]+)*$/;
 export function cleanCompanionReport(data) {
- if(!data||typeof data!=='object'||!["analyzing","analyzed","downloading","installing","complete","restored","failed"].includes(data.stage))throw Object.assign(new Error('Invalid helper report'),{status:400});
- const result={stage:data.stage,message:String(data.message||'').slice(0,240),installedVersion:String(data.installedVersion||'Unknown').slice(0,80),latestVersion:String(data.latestVersion||'').slice(0,80),canRestore:data.canRestore===true};
+ if(!data||typeof data!=='object'||!["analyzing","analyzed","downloading","installing","complete","failed"].includes(data.stage))throw Object.assign(new Error('Invalid helper report'),{status:400});
+ const result={stage:data.stage,message:String(data.message||'').slice(0,240),installedVersion:String(data.installedVersion||'Unknown').slice(0,80),latestVersion:String(data.latestVersion||'').slice(0,80)};
  if(data.rows!=null){
   if(!Array.isArray(data.rows)||data.rows.length>6000)throw Object.assign(new Error('Invalid helper report'),{status:400});
   result.rows=data.rows.map(r=>{
@@ -115,16 +115,15 @@ export async function companionRoute(request,env,ctx,path,deps) {
  if(agent) {
   const report=cleanCompanionReport(data);
   // Keep the comparison while receiving progress/completion updates.
-  const previous=JSON.parse(job.report_json),merged={...previous,...report};
+  const previous=JSON.parse(job.report_json),merged={...previous,...report};delete merged.canRestore;
   if(data.ack===true)job.command='';
   await db.prepare('UPDATE portal_companion_jobs SET report_json=?,stage=?,command=?,updated_at=? WHERE id=?').bind(JSON.stringify(merged),report.stage,job.command,now,id).run();
-  if(['analyzed','complete','restored','failed'].includes(report.stage)&&job.stage!==report.stage)
+  if(['analyzed','complete','failed'].includes(report.stage)&&job.stage!==report.stage)
    await audit(db,agentCtx,'helper_'+report.stage,'download',auth.account,null,{jobId:id,mode:job.mode,installedVersion:report.installedVersion,latestVersion:report.latestVersion,changedCount:merged.rows?.filter(r=>!['matching','present'].includes(r.status)).length||0,source:'Local helper report'},report.message).run();
   return response({ok:true});
  }
- const allowed=job.mode==='mod'?['apply','restore','close']:['add','overwrite','restore','close'];
- if(!allowed.includes(data.command)||job.command||(!['analyzed','complete','restored','failed'].includes(job.stage)&&data.command!=='close'))reject(409,'Check files again before continuing');
- if(data.command==='restore'&&!JSON.parse(job.report_json).canRestore)reject(409,'No backup is available');
+ const allowed=job.mode==='mod'?['apply','close']:['add','overwrite','close'];
+ if(!allowed.includes(data.command)||job.command||(!['analyzed','complete','failed'].includes(job.stage)&&data.command!=='close'))reject(409,'Check files again before continuing');
  const result=await db.prepare("UPDATE portal_companion_jobs SET command=?,updated_at=? WHERE id=? AND command='' AND stage=?").bind(data.command,now,id,job.stage).run();
  if(!result.meta.changes)reject(409,'Another action is in progress');
  await audit(db,ctx,'helper_action_requested','download',ctx.account,null,{jobId:id,mode:job.mode,command:data.command}).run();

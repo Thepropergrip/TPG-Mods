@@ -426,7 +426,7 @@ export async function handlePortal(request, env) {
     if (path === "/updater/report" && request.method === "POST") {
       const data = await body(request);
       await requireMod(db, ctx.account, data.modId);
-      if (!["version_checked", "files_checked", "update_completed", "update_failed", "files_restored"].includes(data.stage) || [data.installedVersion, data.latestVersion].some(v => typeof v !== "string" || v.length > 80) || (data.changedCount !== undefined && (!Number.isInteger(data.changedCount) || data.changedCount < 0 || data.changedCount > 20000))) reject(400, "Invalid updater report");
+      if (!["version_checked", "files_checked", "update_completed", "update_failed"].includes(data.stage) || [data.installedVersion, data.latestVersion].some(v => typeof v !== "string" || v.length > 80) || (data.changedCount !== undefined && (!Number.isInteger(data.changedCount) || data.changedCount < 0 || data.changedCount > 20000))) reject(400, "Invalid updater report");
       await audit(db, ctx, "updater_" + data.stage, "download", ctx.account, null, { modId: data.modId, installedVersion: data.installedVersion, latestVersion: data.latestVersion, changedCount: data.changedCount ?? null, source: "Tester browser report" }, typeof data.detail === "string" ? data.detail.slice(0, 300) : "").run();
       return response({ ok: true });
     }

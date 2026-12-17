@@ -8,12 +8,12 @@ class CompanionIntegration {
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string link,string existing,IntPtr security);
  static string root,exe,profile,local;static Manifest manifest;
  static void Need(bool value,string message){if(!value)throw new Exception(message);}
- static CompanionReport Worker(string mode,string command){
+ static CompanionReport Worker(string mode,string command,bool success=true){
   int code=RaiderSandbox.RunTest(root,exe,new[]{"--worker",local,mode,command},profile);
   var path=Engine.Target(CompanionWorker.JobPath(root,local),"result.json");
   Need(File.Exists(path),"Worker did not produce a result. Exit "+code);
   var report=Engine.Json().Deserialize<CompanionReport>(File.ReadAllText(path));
-  Need(code==0,"Worker failed: "+report.message+" ("+code+")");return report;
+  Need(success?code==0:code!=0,"Unexpected worker result: "+report.message+" ("+code+")");return report;
  }
  static void Bytes(FileEntry f,string archive,string target){
   using(var source=File.OpenRead(archive)){source.Position=f.offset;var bytes=new byte[(int)f.compressedSize];int read=0,count;while(read<bytes.Length&&(count=source.Read(bytes,read,bytes.Length-read))>0)read+=count;Need(read==bytes.Length,"Short fixture entry");using(var stream=new MemoryStream(bytes))Engine.Decode(stream,f,target);}
@@ -48,15 +48,21 @@ class CompanionIntegration {
    var kb=CompanionWorker.Managed(manifest,"kneeboard");Directory.CreateDirectory(Engine.Target(root,"KNEEBOARD"));File.WriteAllText(Engine.Target(root,kb[0].path),"personal existing page");File.WriteAllText(Engine.Target(root,"KNEEBOARD/custom.png"),"custom page");
    var rootAcl=Directory.GetAccessControl(root);rootAcl.SetAccessRuleProtection(true,true);Directory.SetAccessControl(root,rootAcl);
    var scan=Worker("mod","analyze");Need(scan.installedVersion=="0.49.15","Installed version not read from Lua");Need(scan.rows.Count(r=>r.status=="safety")==29,"All 29 DLLs must be selected for version safety");Need(scan.rows.Any(r=>r.status=="changed")&&scan.rows.Any(r=>r.status=="missing"),"Non-DLL scan missed changed/missing files");Need(!scan.rows.Any(r=>CompanionWorker.Kneeboard(r.path)),"Mod scan touched KB");
+   Pack("mod","apply",scan,args[3]);
+   var locked=Engine.Target(root,manifest.files.Last(f=>f.path.EndsWith(".dll")).path);
+   using(var stream=new FileStream(locked,FileMode.Open,FileAccess.Read,FileShare.Read)){var failed=Worker("mod","apply",false);Need(failed.stage=="failed","Locked-file failure was not reported");}
+   Need(File.ReadAllText(entry).Contains("0.49.15")&&File.ReadAllText(protectedPath)=="broken lua","Failed install was not automatically undone");Need(!Directory.Exists(Engine.Target(job,"transaction")),"Completed automatic recovery retained old copies");
    Pack("mod","apply",scan,args[3]);var done=Worker("mod","apply");Need(done.stage=="complete","Mod apply failed");foreach(var f in manifest.files.Where(f=>!CompanionWorker.Kneeboard(f.path)))Need(Engine.Hash(Engine.Target(root,f.path))==f.sha256,"File mismatch: "+f.path);Need(File.ReadAllText(Engine.Target(root,kb[0].path))=="personal existing page","Mod update changed kneeboard");
    var kbscan=Worker("kneeboard","analyze");Need(kbscan.rows.Count(r=>r.status=="missing")==kb.Length-1,"Kneeboard names not checked");Pack("kneeboard","add",kbscan,args[4]);Worker("kneeboard","add");Need(File.ReadAllText(Engine.Target(root,kb[0].path))=="personal existing page","Add overwrote existing page");Need(File.ReadAllText(Engine.Target(root,"KNEEBOARD/custom.png"))=="custom page","Custom page changed");
-   Worker("kneeboard","restore");Need(kb.Skip(1).All(f=>!File.Exists(Engine.Target(root,f.path))),"KB restore did not remove new pages");
    kbscan=Worker("kneeboard","analyze");Pack("kneeboard","overwrite",kbscan,args[4]);Worker("kneeboard","overwrite");foreach(var f in kb)Need(Engine.Hash(Engine.Target(root,f.path))==f.sha256,"Overwrite did not match current page");Need(File.ReadAllText(Engine.Target(root,"KNEEBOARD/custom.png"))=="custom page","Overwrite removed custom page");
-   Worker("mod","restore");Need(File.ReadAllText(entry).Contains("0.49.15"),"Mod restore failed");Need(File.ReadAllText(Engine.Target(root,lua.path))=="broken lua","Restore lost original Lua");
+   Need(!Directory.Exists(Engine.Target(job,"transaction"))&&!Directory.Exists(Engine.Target(job,"packed")),"Successful operation kept temporary payloads or old copies");
+   string interrupted=CompanionWorker.JobPath(root,Guid.NewGuid().ToString("N")),pending=Engine.Target(interrupted,"transaction");Directory.CreateDirectory(Engine.Target(pending,"backup"));File.WriteAllText(Engine.Target(pending,"mode.txt"),"mod");File.Copy(entry,Engine.Target(pending,"backup/entry.lua"));Engine.SaveJournal(pending,new Journal{root=root,status="applying",changes=new List<Change>{new Change{path="entry.lua",existed=true}}});File.WriteAllText(entry,"interrupted partial version");Worker("mod","analyze");Need(Engine.Hash(entry)==manifest.files.First(f=>f.path=="entry.lua").sha256&&!Directory.Exists(pending),"Interrupted operation was not automatically recovered and cleared");
+   string retiredRelative=CompanionWorker.Tools+"/Backups/mod-"+Guid.NewGuid().ToString("N"),retired=Engine.Target(root,retiredRelative);Directory.CreateDirectory(Engine.Target(retired,"backup"));File.WriteAllText(Engine.Target(retired,"backup/entry.lua"),"retired old version");Engine.SaveJournal(retired,new Journal{root=root,status="complete",changes=new List<Change>{new Change{path="entry.lua",existed=true}}});File.WriteAllText(Engine.Target(root,CompanionWorker.Tools+"/mod-backup.txt"),retiredRelative);Worker("mod","analyze");Need(!Directory.Exists(retired)&&!File.Exists(Engine.Target(root,CompanionWorker.Tools+"/mod-backup.txt"))&&Engine.Hash(entry)==manifest.files.First(f=>f.path=="entry.lua").sha256,"Retired manual Restore data was kept or changed the current installation");
+   var rejected=Worker("mod","restore",false);Need(rejected.message=="Unsupported file operation.","Removed Restore command is still accepted");
    Need(Engine.Hash(outside)==outsideHash&&File.GetAccessControl(outside).GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access)==outsideAcl,"Setup/update/restore changed the linked outside original");
    RaiderSandbox.RemoveGrantTest(root,profile);Need(Directory.GetAccessControl(protectedFolder).AreAccessRulesProtected,"Uninstall changed protected directory inheritance");
    Need(!Directory.GetAccessControl(root).GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access).Contains("S-1-15-2-"),"Uninstall left an updater grant");
-   Console.WriteLine("PASS: shared-file setup; verified EXE installation; disposable launch registration; URI pairing; protected file AND folder permissions; readonly repair; production LPAC scan; Lua version; 29 DLLs; selective repair; KB add/overwrite; custom preservation; mod/KB restore; sandbox grant removal; outside original and permissions unchanged.");return 0;
+   Console.WriteLine("PASS: setup and disposable registration; protected/readonly files and folders; production LPAC scan; 29 DLL selective repair; KB add/overwrite and custom preservation; locked-file automatic recovery; interrupted-operation recovery; temporary copies cleared; manual Restore rejected; sandbox grant removal; outside original unchanged.");return 0;
   }catch(Exception ex){Console.WriteLine(ex);return 1;}finally{RaiderSandbox.DeleteAppContainerProfile(profile);}
  }
 }

@@ -30,7 +30,7 @@ internal sealed class CompanionApp:Form {
     panel.Controls.Add(new Label{Text="RAIDER / UPDATE AND KNEEBOARD TOOLS",AutoSize=true,Margin=new Padding(0,0,0,18),Font=new Font(Font,FontStyle.Bold)});panel.Controls.Add(status);
     panel.Controls.Add(progress);panel.Controls.Add(new Label{Text="Keep this window and the portal open until the task finishes.\nUse the buttons in the portal to review results and install.",AutoSize=true,Margin=new Padding(0,18,0,0)});Controls.Add(panel);
     http.Timeout=TimeSpan.FromMinutes(5);http.DefaultRequestHeaders.Add("Origin",Origin);http.DefaultRequestHeaders.UserAgent.ParseAdd("TPG-Raider-Tools/2.0");
-    Shown+=async(s,e)=>{RaiderWindow.Front(this);Exception failure=null;try{await Run();}catch(Exception ex){failure=ex;}finally{sessionEnded();}if(failure!=null){Tell(failure.Message);progress.Visible=false;RaiderWindow.Front(this);if(session!=null)try{await Post(new CompanionReport{stage="failed",message=failure.Message,installedVersion=report==null?"Unknown":report.installedVersion,latestVersion=session.version,canRestore=report!=null&&report.canRestore,ack=true});}catch{}}};
+    Shown+=async(s,e)=>{RaiderWindow.Front(this);Exception failure=null;try{await Run();}catch(Exception ex){failure=ex;}finally{sessionEnded();}if(failure!=null){Tell(failure.Message);progress.Visible=false;RaiderWindow.Front(this);if(session!=null)try{await Post(new CompanionReport{stage="failed",message=failure.Message,installedVersion=report==null?"Unknown":report.installedVersion,latestVersion=session.version,ack=true});}catch{}}};
     FormClosing+=(s,e)=>{if(applying&&!closing){e.Cancel=true;Tell("Wait for the verified installation or recovery to finish before closing.");}};
   }
   void Tell(string text){status.Text=text;}
@@ -62,7 +62,7 @@ internal sealed class CompanionApp:Form {
     int code=await work;progress.Value=100;
     var result=Engine.Target(job,"result.json");if(!File.Exists(result))throw new Exception("The restricted file worker could not start. No unrestricted fallback was used.");
     var value=Engine.Json().Deserialize<CompanionReport>(File.ReadAllText(result));
-    if(code!=0&&value.stage!="failed")throw new Exception("The restricted worker stopped. Check the backup before trying again.");
+    if(code!=0&&value.stage!="failed")throw new Exception("The restricted worker stopped. Close the tool and start a new check.");
     if(value.stage=="failed"&&report!=null){value.rows=report.rows;value.installedVersion=report.installedVersion;value.latestVersion=session.version;}
     return value;
   }
@@ -108,23 +108,23 @@ internal sealed class CompanionApp:Form {
       await Task.Delay(3000);if(IsDisposed)return;
       var next=await Api<HelperCommand>(Agent);var command=next.command;if(String.IsNullOrEmpty(command))continue;
       if(command=="close"){closing=true;Close();return;}
-      if(!new[]{"apply","add","overwrite","restore"}.Contains(command))throw new Exception("Unsupported portal action.");
+      if(!new[]{"apply","add","overwrite"}.Contains(command))throw new Exception("Unsupported portal action.");
       applying=true;Exception failure=null;
       try{
         Engine.DcsClosed();
-        if(command!="restore"){
+        {
           var selected=CompanionWorker.Selected(manifest,session.mode,command,report);var managed=CompanionWorker.Managed(manifest,session.mode);
           if(selected.Count>0){
             var file=await Source(session.mode=="mod"?"update":"kneeboard");long archiveSize=session.mode=="mod"?manifest.archiveSize:manifest.kneeboard.archiveSize;
             if(file.size!=archiveSize)throw new Exception("Release archive does not match its signed metadata.");
             int completed=0;foreach(var entry in selected){
               string message="Downloading "+(++completed)+" of "+selected.Count+" required files...";Tell(message);progress.Visible=true;progress.Value=(int)(100L*(completed-1)/selected.Count);
-              if(completed==1||completed%15==0)await Post(new CompanionReport{stage="downloading",message=message,installedVersion=report.installedVersion,latestVersion=manifest.version,canRestore=report.canRestore});
+              if(completed==1||completed%15==0)await Post(new CompanionReport{stage="downloading",message=message,installedVersion=report.installedVersion,latestVersion=manifest.version});
               int index=Array.FindIndex(managed,f=>f.path==entry.path);await Download(file,entry,Engine.Target(job,"packed/"+index+".bin"),archiveSize);
             }
           }
         }
-        Engine.DcsClosed();await Post(new CompanionReport{stage="installing",message="Installing and verifying files...",installedVersion=report.installedVersion,latestVersion=manifest.version,canRestore=report.canRestore});
+        Engine.DcsClosed();await Post(new CompanionReport{stage="installing",message="Installing and verifying files...",installedVersion=report.installedVersion,latestVersion=manifest.version});
         report=await Worker(command);report.ack=true;await Post(report);Tell(report.message);progress.Visible=false;RaiderWindow.Front(this);
       }catch(Exception ex){failure=ex;Tell(ex.Message);progress.Visible=false;RaiderWindow.Front(this);report.stage="failed";report.message=ex.Message;report.ack=true;}
       finally{applying=false;}

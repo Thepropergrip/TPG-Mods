@@ -34,7 +34,7 @@ internal static class CompanionUninstall {
         var installed=Files(root);roots.Add(root);files.AddRange(installed);
       }
       if(roots.Count==0){MessageBox.Show(owner,"No installed Raider updater tools were found.",owner.Text);return;}
-      if(MessageBox.Show(owner,"Remove the Raider Updater Tool from all "+roots.Count+" Raider installation(s)?\n\nThis removes current and older installed tool copies, connection registration and working files. Your mod, kneeboards and saved backups stay in place.\n\nClose any other updater windows before continuing.",owner.Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
+      if(MessageBox.Show(owner,"Remove the Raider Updater Tool from all "+roots.Count+" Raider installation(s)?\n\nThis removes current and older installed tool copies, connection registration and working files. Your mod and kneeboards stay in place.\n\nClose any other updater windows before continuing.",owner.Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
       var locks=new List<Mutex>();
       try{
         foreach(var root in roots){var mutex=new Mutex(false,MutexName(root));bool held=false;try{try{held=mutex.WaitOne(8000);}catch(AbandonedMutexException){held=true;}if(!held)throw new Exception("Another Raider updater is open. Close its window, then uninstall again.");locks.Add(mutex);}finally{if(!held)mutex.Dispose();}}
@@ -89,7 +89,7 @@ try {
     $tools=Join-Path $root '_TPGUpdater'
     if((Test-Path -LiteralPath $tools) -and @(Get-ChildItem -LiteralPath $tools -Force).Count -eq 0){Remove-Item -LiteralPath $tools}
   }
-  [Windows.Forms.MessageBox]::Show('Raider Updater Tool uninstalled from all detected Raider installations. Your mod, kneeboards and saved backups were kept.','TPG Raider Updater Tool') | Out-Null
+  [Windows.Forms.MessageBox]::Show('Raider Updater Tool uninstalled from all detected Raider installations. Your mod and kneeboards were kept.','TPG Raider Updater Tool') | Out-Null
 } catch {
   [Windows.Forms.MessageBox]::Show('Uninstall could not finish: '+$_.Exception.Message,'TPG Raider Updater Tool') | Out-Null
 } finally {

@@ -94,7 +94,7 @@ export async function stageFile(transaction, entry, compressedStream) {
 }
 export async function saveJournal(transaction, journal) { await writeFile(transaction, 'journal.json', JSON.stringify(journal)); }
 export async function readJournal(transaction) { return JSON.parse(await (await (await fileHandle(transaction, 'journal.json')).getFile()).text()); }
-export async function restoreFiles(root, transaction) {
+async function recoverFiles(root, transaction) {
   const journal = await readJournal(transaction), backup = await transaction.getDirectoryHandle('backup', { create: true });
   if (journal.root !== root.name) throw Error('Select the mod folder used for this backup.');
   const failures = [];
@@ -109,7 +109,7 @@ export async function restoreFiles(root, transaction) {
     } catch { failures.push(change.path); }
   }
   journal.status = failures.length ? 'recovery-needed' : 'restored'; await saveJournal(transaction, journal);
-  if (failures.length) throw Error('Some files could not be restored. Close DCS and use Restore previous files again. Backup folder: ' + transaction.name);
+  if (failures.length) throw Error('Some files could not be restored. Close DCS and retry the interrupted operation. Backup folder: ' + transaction.name);
 }
 export async function applyFiles(root, transaction, manifest, changed, progress = () => {}) {
   const staged = await transaction.getDirectoryHandle('staged'), backup = await transaction.getDirectoryHandle('backup', { create: true });
@@ -135,7 +135,7 @@ export async function applyFiles(root, transaction, manifest, changed, progress 
     if ((await checkFiles(root, manifest)).length) throw Error('The final file check did not match the release.');
     journal.status = 'complete'; await saveJournal(transaction, journal);
   } catch (error) {
-    try { await restoreFiles(root, transaction); }
+    try { await recoverFiles(root, transaction); }
     catch (recovery) { throw recovery; }
     throw Error('The update stopped. Previous files were restored. Close DCS and retry. ' + (error.name === 'NotAllowedError' ? 'Folder access was denied.' : ''));
   }

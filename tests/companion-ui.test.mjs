@@ -11,7 +11,7 @@ function fixture(mode='kneeboard'){
  globalThis.window={location:{assign:url=>navigations.push(url)}};
  globalThis.setInterval=callback=>{timers.set(++timerId,callback);return timerId;};globalThis.clearInterval=id=>timers.delete(id);
  const nodes=new Map(),node=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:false,disabled:true,value:'',textContent:'',innerHTML:'',classList:{toggle(){}},setAttribute(){},dataset:{}});return nodes.get(selector);};
- const commands=(mode==='mod'?['apply','restore']:['add','overwrite','restore']).map(command=>({...node(command),dataset:{helperCommand:command}}));
+ const commands=(mode==='mod'?['apply']:['add','overwrite']).map(command=>({...node(command),dataset:{helperCommand:command}}));
  const container={isConnected:true,innerHTML:'',querySelector:node,querySelectorAll:()=>commands,closest:()=>null};
  let count=0,report={stage:'waiting',report:{}},deferred;
  const api=async(path,options)=>{
@@ -25,10 +25,10 @@ function fixture(mode='kneeboard'){
 }
 test('kneeboard add and overwrite become available after a check and stay visible',async()=>{
  const f=fixture();try{
-  await tick();f.report={stage:'analyzed',report:{installedVersion:'0.49.16',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/new.png',status:'missing',bytes:10}],canRestore:false}};await f.poll();
+  await tick();f.report={stage:'analyzed',report:{installedVersion:'0.49.16',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/new.png',status:'missing',bytes:10}]}};await f.poll();
   assert.equal(f.commands[0].disabled,false);assert.equal(f.commands[1].disabled,false);assert.equal(f.node('[data-helper-comparison]').hidden,false);
-  f.report={stage:'complete',report:{rows:[{path:'KNEEBOARD/new.png',status:'present',bytes:10}],canRestore:true}};await f.poll();
-  assert.equal(f.commands[0].disabled,true);assert.equal(f.commands[1].disabled,false);assert.equal(f.commands[2].disabled,false);
+  f.report={stage:'complete',report:{rows:[{path:'KNEEBOARD/new.png',status:'present',bytes:10}]}};await f.poll();
+  assert.equal(f.commands[0].disabled,true);assert.equal(f.commands[1].disabled,false);assert.ok(!f.container.innerHTML.includes('data-helper-command="restore"'));
   f.report={stage:'installing',pending:true,report:{}};await f.poll();assert.equal(f.state.busy,true);assert.equal(f.node('[data-helper-progress]').hidden,false);
   let prevented=false;await f.node('[data-helper-uninstall]').onclick({preventDefault(){prevented=true;}});assert.ok(prevented);assert.equal(f.navigations.length,0);
  }finally{f.restore();}

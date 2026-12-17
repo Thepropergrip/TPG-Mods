@@ -10,7 +10,7 @@ class UninstallProbe {
   var plan=new{saved=saved,roots=roots,files=files,pid=Int32.MaxValue};
   var script=CompanionUninstall.CleanupScript(Convert.ToBase64String(Encoding.UTF8.GetBytes(Engine.Json().Serialize(plan))));
   // Exercise the exact production path/deletion script without opening dialogs.
-  script=script.Replace("[Windows.Forms.MessageBox]::Show('Raider Updater Tool uninstalled from all detected Raider installations. Your mod, kneeboards and saved backups were kept.','TPG Raider Updater Tool') | Out-Null","Write-Output 'CLEANUP_PASS'")
+  script=script.Replace("[Windows.Forms.MessageBox]::Show('Raider Updater Tool uninstalled from all detected Raider installations. Your mod and kneeboards were kept.','TPG Raider Updater Tool') | Out-Null","Write-Output 'CLEANUP_PASS'")
    .Replace("[Windows.Forms.MessageBox]::Show('Uninstall could not finish: '+$_.Exception.Message,'TPG Raider Updater Tool') | Out-Null","Write-Output ('CLEANUP_REJECTED: '+$_.Exception.Message)");
   var path=Path.Combine(folder,Guid.NewGuid().ToString("N")+".ps1");File.WriteAllText(path,script,new UTF8Encoding(true));
   using(var process=Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "+RaiderSandbox.Quote(path)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true})){

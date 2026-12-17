@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
-import { safeParts, verifyManifest, hash, checkFiles, stageFile, applyFiles, restoreFiles, maybeFile, readJournal, modFilesOnly } from '../site/testing/updater-engine.js';
+import { safeParts, verifyManifest, hash, checkFiles, stageFile, applyFiles, maybeFile, readJournal, modFilesOnly } from '../site/testing/updater-engine.js';
 import { selectedZip } from '../site/testing/zip-download.js';
 import { findModFolder, findKneeboardFolders } from '../site/testing/dcs-location.js';
 
@@ -43,7 +43,7 @@ test('browser updater rejects unsafe paths, signatures and duplicate Windows fil
   await assert.rejects(() => verifyManifest(altered,publicKey), /signature/);
   await assert.rejects(() => verifyManifest(envelope({...manifest,files:[file,{...file,path:'ENTRY.LUA'}]}),publicKey),/Invalid release/);
 });
-test('browser update repairs changed and missing files, preserves custom files and restores previous files', async () => {
+test('browser update repairs changed and missing files, preserves custom files', async () => {
   const root = new Directory('Test_Mod'), transaction = new Directory('Backup');
   await root.put('entry.lua','old'); await root.put('LidarArchive/custom.txt','my capture');
   const first = await entry('entry.lua','new'), second = await entry('Cockpit/new.lua','added');
@@ -54,10 +54,6 @@ test('browser update repairs changed and missing files, preserves custom files a
   assert.equal((await checkFiles(root,manifest)).length,0);
   assert.equal(await (await maybeFile(root,'LidarArchive/custom.txt')).text(),'my capture');
   assert.equal((await readJournal(transaction)).status,'complete');
-  await restoreFiles(root,transaction);
-  assert.equal(await (await maybeFile(root,'entry.lua')).text(),'old');
-  assert.equal(await maybeFile(root,'Cockpit/new.lua'),null);
-  assert.equal((await readJournal(transaction)).status,'restored');
 });
 test('browser updater rolls back after a locked file and rejects corrupt staged data before modifying installation', async () => {
   const root = new Directory('Test_Mod'), transaction = new Directory('Backup');
@@ -81,7 +77,6 @@ test('browser updater removes only obsolete files that match a signed known hash
   const manifest={version:'1.0',files:[current],obsolete:[{path:'old.lua',hashes:[knownHash]},{path:'custom.lua',hashes:[knownHash]}]};
   await applyFiles(root,transaction,manifest,[current]);
   assert.equal(await maybeFile(root,'old.lua'),null);assert.equal(await (await maybeFile(root,'custom.lua')).text(),'user modified');
-  await restoreFiles(root,transaction);assert.equal(await (await maybeFile(root,'old.lua')).text(),'known obsolete');
 });
 test('whole-mod repair excludes kneeboard pages and documentation from both replacements and deletions', async () => {
   const root=new Directory('Test_Mod'),transaction=new Directory('Backup');
