@@ -151,6 +151,8 @@ internal sealed class CompanionApp:Form {
     return RaiderLaunchLink.Ticket(args,Application.ExecutablePath);
   }
   [STAThread] static int Main(string[] args){
+    AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling",false);
+    AppContext.SetSwitch("Switch.System.IO.BlockLongPaths",false);
     try{
       if(args.Length==4&&args[0]=="--worker"){
         var directory=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');if(Path.GetFileName(directory)!=CompanionWorker.Tools)throw new Exception("Invalid helper location.");

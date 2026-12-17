@@ -39,6 +39,9 @@ internal static class Engine {
     var prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
     var target = Path.GetFullPath(Path.Combine(prefix, relative.Replace('/', Path.DirectorySeparatorChar)));
     if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new Exception("Unsafe release file path.");
+    // Validate the normal path first, then use Windows' extended form for I/O.
+    // Transaction subfolders must not hit MAX_PATH on a relocated installation.
+    if(target.Length>=240&&!target.StartsWith(@"\\?\",StringComparison.Ordinal))target=@"\\?\"+target;
     for (var current = target; !String.IsNullOrEmpty(current); current = Path.GetDirectoryName(current)) {
       if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) throw new Exception("This folder contains a link or junction. Select a regular mod folder.");
     }

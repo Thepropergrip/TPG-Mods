@@ -22,6 +22,8 @@ class CompanionIntegration {
   }
  }
  static int Main(string[] args){
+  AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling",false);
+  AppContext.SetSwitch("Switch.System.IO.BlockLongPaths",false);
   profile="TPG.Raider.Integration."+Guid.NewGuid().ToString("N");
   try{
    root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);Directory.CreateDirectory(Engine.Target(root,CompanionWorker.Tools));exe=Engine.Target(root,CompanionWorker.Tools+"/TPG-Raider-Tools.exe");File.Copy(args[1],exe);

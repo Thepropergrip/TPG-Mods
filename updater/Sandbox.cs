@@ -78,7 +78,9 @@ internal static class RaiderSandbox {
     CheckChildren(root);
   }
   static void CheckChildren(string folder) {
-    foreach(string path in Directory.EnumerateFileSystemEntries(folder)) {
+    if(folder.Length>=240&&!folder.StartsWith(@"\\?\",StringComparison.Ordinal))folder=@"\\?\"+folder;
+    foreach(string item in Directory.EnumerateFileSystemEntries(folder)) {
+      string path=item.Length>=240&&!item.StartsWith(@"\\?\",StringComparison.Ordinal)?@"\\?\"+item:item;
       var attributes=File.GetAttributes(path);
       if((attributes&FileAttributes.ReparsePoint)!=0)throw new Exception("The Raider folder contains a link or junction. Setup stopped.");
       if((attributes&FileAttributes.Directory)!=0){CheckChildren(path);continue;}
