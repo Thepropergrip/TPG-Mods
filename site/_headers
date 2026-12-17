@@ -3,6 +3,12 @@
   Referrer-Policy: strict-origin-when-cross-origin
 /data/*
   Cache-Control: public, max-age=300
+/testing/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
 
 /review/turkish-guidance-kits-20261106/*
   X-Robots-Tag: noindex, nofollow, noarchive

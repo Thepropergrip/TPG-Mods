@@ -1,0 +1,304 @@
+import { mountUpdater } from './web-updater.js';
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
+let mods = [], adminMods = [], modId = "raider";
+let updaterUI;
+const modPath = path => path + "?mod=" + encodeURIComponent(modId);
+async function refreshMods() {
+  mods = (await api("/mods")).mods;
+  if (!mods.some(m => m.id === modId)) modId = mods[0]?.id || "";
+  $("#mod-switcher").innerHTML = mods.map(m => '<option value="' + text(m.id) + '">' + text(m.name) + (m.status === "archived" ? " · Archived" : "") + '</option>').join("");
+  $("#mod-switcher").value = modId; $("#mod-switcher").disabled = !mods.length;
+  $("#mod-description").textContent = mods.find(m => m.id === modId)?.description || (mods.length ? "" : "No mods are currently assigned. Contact TPG for access.");
+}
+const text = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eastern = value => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "medium" }).format(new Date(value)) + " Eastern";
+const number = value => value === "" ? null : Number(value);
+function message(value, error = false) {
+  $("#page-message").hidden = !value;
+  $("#page-message").textContent = value;
+  $("#page-message").classList.toggle("error", error);
+}
+async function api(path, options = {}) {
+  const method = options.method || "GET";
+  const res = await fetch("/testing/api" + path, {
+    method, credentials: "same-origin", headers: { "Content-Type": "application/json", ...(method !== "GET" ? { "X-Portal-CSRF": csrf || "" } : {}) },
+    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) })
+  });
+  const value = await res.json().catch(() => ({ error: "Request failed" }));
+  if (!res.ok) {
+    if (res.status === 401 && path !== "/login") showLogin();
+    throw new Error(value.error || "Request failed");
+  }
+  return value;
+}
+function showLogin() {
+  account = null; csrf = null;
+  $$("[data-signed],[data-admin],[data-view]").forEach(e => { e.hidden = true; });
+  $("#login-view").hidden = false; $("[data-account]").textContent = "";
+  $("#login-code").value = ""; $("#modal").close();
+}
+function signedIn(value) {
+  account = value.account; csrf = value.csrf;
+  $("#login-view").hidden = true;
+  $$("[data-signed]").forEach(e => { e.hidden = false; });
+  $$("[data-admin]").forEach(e => { e.hidden = account.role !== "admin"; });
+  $("[data-account]").textContent = account.name;
+  $("#welcome-name").textContent = account.name;
+}
+function dialog(title, html) {
+  $("#modal-title").textContent = title; $("#modal-body").innerHTML = html;
+  if (!$("#modal").open) $("#modal").showModal();
+}
+function close() { if (!updaterUI?.busy) { $("#modal").close(); updaterUI = null; } }
+function notesHTML(items) {
+  return items.map(note => "<li><strong>" + text(note.title) + "</strong><p>" + text(note.text) + "</p></li>").join("");
+}
+async function loadPortal() {
+  if (!modId) { $("#portal-view .stack").hidden = true; return; }
+  $("#portal-view .stack").hidden = false;
+  portal = await api(modPath("/portal"));
+  $("#mod-name").textContent = portal.mod.name;
+  $("#mod-art").hidden = modId !== "raider";
+  const latest = portal.releases[0];
+  $("#latest-version").textContent = latest ? "Latest version " + latest.version : "Release files are being prepared.";
+  $("#release-status").textContent = latest ? "Latest release · " + latest.version : "Release pending";
+  $("#variant").textContent = latest?.variant || "Standard";
+  $("#download-meta").textContent = latest?.files.full ? "Full ZIP · " + (latest.files.full.size / 1073741824).toFixed(2) + " GB · Manual installation" : "Downloads will be available when a release is published.";
+  $("#notes-version").textContent = latest ? "Version " + latest.version : "";
+  $("#latest-notes").innerHTML = notesHTML(latest?.notes || []);
+  $("#notes-empty").hidden = !!latest?.notes.length;
+  $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
+  $("#open-updater").disabled = !latest?.available.manifest || !latest?.available.update;
+  $("#priority-title").textContent = portal.priorityTitle;
+  $("#priority-text").textContent = portal.priorityText || "Priority testing instructions have not been posted yet.";
+}
+async function navigate() {
+  if (!account) return;
+  message("");
+  const page = location.hash.slice(1) || "portal";
+  const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "history", "integration"] : [])];
+  if (!allowed.includes(page)) { location.hash = "portal"; return; }
+  $$("[data-view]").forEach(e => { e.hidden = e.id !== page + "-view"; });
+  $$(".toplinks a").forEach(e => {
+    if (e.hash === "#" + page) e.setAttribute("aria-current", "page"); else e.removeAttribute("aria-current");
+  });
+  try {
+    await refreshMods();
+    if (page === "mods") {
+      adminMods = (await api("/admin/mods")).mods;
+      $("#mod-list").innerHTML = adminMods.map(m => '<article class="panel padded"><div class="row spread"><div><h2>' + text(m.name) + '</h2><span class="tag">' + text(m.status) + '</span><p>' + text(m.description) + '</p></div><button class="btn" data-edit-mod="' + text(m.id) + '">Manage mod</button></div></article>').join("");
+    }
+    if (page === "portal") await loadPortal();
+    if (page === "testers") { accounts = (await api("/admin/accounts")).accounts; renderTesters(); }
+    if (page === "settings" || page === "content") {
+      config = await api(modPath("/admin/settings"));
+      for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
+      $("#priority-edit-title").value = config.priorityTitle;
+      $("#priority-edit-text").value = config.priorityText;
+      if (page === "content") {
+        releases = (await api(modPath("/admin/releases"))).releases;
+        $("#release-list").innerHTML = releases.map(r => '<article class="panel padded"><div class="row spread"><div><h2>' + text(r.version) + '</h2><span class="tag">' + text(r.status) + '</span></div><button class="btn" data-edit-release="' + r.id + '">Edit release</button></div></article>').join("") || '<p class="notice">No releases have been created.</p>';
+      }
+    }
+    if (page === "history") await loadHistory();
+    if (page === "integration") {
+      const drive = await api("/drive/status");
+      $("#drive-status").textContent = drive.connected ? "Google Drive connected" + (drive.serviceEmail ? " · " + drive.serviceEmail : "") : (drive.configured ? "OAuth settings saved. Authorization required." : "Google Drive connection is not configured.");
+      $("#drive-redirect").textContent = "Authorized redirect URI · " + drive.redirectUri;
+      $("#connect-drive").disabled = !drive.configured || drive.method === "service-account";
+      $("#drive-redirect").hidden = drive.method === "service-account";
+    }
+  } catch (error) { message(error.message, true); }
+}
+function generateCode(length = 16) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let value = "";
+  while (value.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < 248 && value.length < length) value += alphabet[byte % 62];
+    }
+  }
+  return value;
+}
+function editMod(id) {
+  const mod = adminMods.find(m => m.id === id), limits = JSON.parse(mod?.limits_json || "{}");
+  dialog(mod ? "Manage " + mod.name : "Create mod", '<form id="mod-form"><label class="field">Mod name<input id="edit-mod-name" required maxlength="100" value="' + text(mod?.name || "") + '"></label><label class="field">Mod ID<input id="edit-mod-id" required maxlength="60" pattern="[a-z0-9][a-z0-9-]{0,59}" value="' + text(mod?.id || "") + '" ' + (mod ? 'readonly' : '') + '></label><p class="small">A permanent ID using lowercase letters, numbers and hyphens.</p><label class="field">Description<textarea id="edit-mod-description" maxlength="1000">' + text(mod?.description || "") + '</textarea></label><label class="field">Availability<select id="edit-mod-status"><option value="active">Active</option><option value="archived">Archived</option></select></label><p class="small">Archiving hides the mod from testers and blocks existing download authorizations. Restore it by selecting Active.</p><fieldset><legend>Mod download limits</legend><p class="small">Blank uses the general Settings defaults.</p><div class="split">' + [["full","Full downloads per tester"],["update","Updates per tester"],["ipFull","Full downloads per IP"],["ipUpdate","Updates per IP"]].map(([key,label]) => '<label class="field">' + label + '<input id="mod-limit-' + key + '" type="number" min="0" max="100000" value="' + (limits[key] ?? '') + '"></label>').join('') + '</div></fieldset><div class="form-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save mod</button></div><p class="form-error" role="alert"></p></form>');
+  $("#edit-mod-status").value = mod?.status || "active";
+  $("#mod-form").onsubmit = async event => {
+    event.preventDefault();
+    try {
+      await api("/admin/mods", { method: "POST", body: { id: $("#edit-mod-id").value, name: $("#edit-mod-name").value, description: $("#edit-mod-description").value, status: $("#edit-mod-status").value, limits: Object.fromEntries(["full","update","ipFull","ipUpdate"].map(k => [k,number($("#mod-limit-" + k).value)])) } });
+      close(); await navigate(); message("Mod saved.");
+    } catch (error) { $("#mod-form .form-error").textContent = error.message; }
+  };
+}
+function renderTesters() {
+  const query = $("#tester-search").value.toLowerCase();
+  $("#tester-list").innerHTML = accounts.filter(a => (a.name + " " + a.status).toLowerCase().includes(query)).map(a =>
+    '<article class="panel padded"><div class="row spread"><div><h2>' + text(a.name) + '</h2><div class="row"><span class="tag">' + text(a.status) + '</span><span class="small">' + text(a.role) + '</span></div></div><button class="btn" data-edit-account="' + a.id + '">Manage</button></div></article>'
+  ).join("") || '<p class="notice">No matching testers.</p>';
+}
+function editAccount(id) {
+  const existing = accounts.find(a => a.id === id);
+  if (existing?.role === "admin") { location.hash = "settings"; return; }
+  dialog(existing ? "Manage " + existing.name : "Create tester", '<form id="account-form"><div class="field"><label for="account-name">Assigned username</label><input id="account-name" required maxlength="40" pattern="[A-Za-z0-9._-]{1,40}" value="' + text(existing?.name || "") + '"></div><div class="field"><label for="account-code">' + (existing ? "Replacement code (leave blank to keep current code)" : "Assigned access code") + '</label><div class="row"><input id="account-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" ' + (existing ? "" : "required") + '><button class="btn" type="button" id="generate-code">Generate code</button></div><p class="small">12–128 characters. Punctuation is allowed. Case-sensitive. Spaces are rejected. Copy an assigned code before closing.</p></div>' + (existing ? '<div class="field"><label for="account-status">Account status</label><select id="account-status"><option value="active">Active</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select></div>' : "") + '<div class="split"><label class="field">Full-download limit override<input id="account-full" type="number" min="0" max="100000" value="' + (existing?.fullLimit ?? "") + '"></label><label class="field">Update limit override<input id="account-update" type="number" min="0" max="100000" value="' + (existing?.updateLimit ?? "") + '"></label></div><p class="small">Blank uses the default limits. Status or code changes revoke active sessions.</p><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save tester</button></div><p class="form-error" role="alert"></p></form>');
+  if (existing) $("#account-status").value = existing.status;
+  else $("#account-code").value = generateCode();
+  const assigned = new Map((existing?.assignments || [{ modId: "raider" }]).map(a => [a.modId, a]));
+  $("#account-form .form-actions").insertAdjacentHTML("beforebegin", '<fieldset><legend>Assigned mods</legend><p class="small">Unchecked mods are hidden and inaccessible. Per-mod limits override this tester’s general limits. Blank uses the general limits.</p>' + mods.map(m => '<div class="assignment-row"><label><input type="checkbox" data-assigned-mod="' + text(m.id) + '" ' + (assigned.has(m.id) ? 'checked' : '') + '>' + text(m.name) + (m.status === 'archived' ? ' · Archived' : '') + '</label><div class="split"><label class="field">Full limit<input type="number" min="0" max="100000" data-assignment-full="' + text(m.id) + '" value="' + (assigned.get(m.id)?.fullLimit ?? '') + '"></label><label class="field">Update limit<input type="number" min="0" max="100000" data-assignment-update="' + text(m.id) + '" value="' + (assigned.get(m.id)?.updateLimit ?? '') + '"></label></div></div>').join('') + '</fieldset>');
+  $("#generate-code").onclick = () => { $("#account-code").value = generateCode(); };
+  $("#account-form").onsubmit = async event => {
+    event.preventDefault();
+    const data = { name: $("#account-name").value, fullLimit: number($("#account-full").value), updateLimit: number($("#account-update").value) };
+    data.assignments = $$("[data-assigned-mod]:checked").map(input => ({ modId: input.dataset.assignedMod, fullLimit: number($('[data-assignment-full="' + input.dataset.assignedMod + '"]').value), updateLimit: number($('[data-assignment-update="' + input.dataset.assignedMod + '"]').value) }));
+    if (existing) data.status = $("#account-status").value;
+    if ($("#account-code").value) data.code = $("#account-code").value;
+    try {
+      const result = await api("/admin/accounts" + (existing ? "/" + existing.id : ""), { method: existing ? "PUT" : "POST", body: data });
+      const assigned = data.code;
+      if (result.signedOut) {
+        showLogin(); message("Code changed. Sign in with the new code."); return;
+      }
+      accounts = (await api("/admin/accounts")).accounts; renderTesters();
+      if (assigned) dialog("Tester saved", '<p>' + text(result.account.name) + '</p><p class="code-value">' + text(assigned) + '</p><p class="small">Send this code to the tester privately. Stored credentials are not retrievable.</p><button class="btn primary" data-close>Close</button>');
+      else { close(); message("Tester updated."); }
+    } catch (error) { $(".form-error", $("#account-form")).textContent = error.message; }
+  };
+}
+async function saveSettings(values) {
+  config = await api(modPath("/admin/settings"), { method: "PUT", body: values });
+  message("Settings saved.");
+}
+function releaseEditor(id) {
+  const release = releases.find(item => item.id === id);
+  const notes = release ? JSON.parse(release.notes_json) : [];
+  const artifacts = release ? JSON.parse(release.artifacts_json) : {};
+  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><label class="field">Release notes<textarea id="release-notes" rows="7" placeholder="Heading | Description, one entry per line"></textarea></label><p class="small">Use Heading | Description on each line.</p><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + kind + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
+  $("#release-status-edit").value = release?.status || "draft";
+  $("#release-notes").value = notes.map(note => note.title + " | " + note.text).join("\n");
+  $("#release-form").onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const files = {};
+      for (const kind of ["full", "update", "kneeboard", "manifest", "updater"]) if ($("#file-" + kind).value) files[kind] = { driveId: $("#file-" + kind).value, size: Number($("#size-" + kind).value), sha256: $("#hash-" + kind).value };
+      const entries = $("#release-notes").value.split("\n").filter(line => line.trim()).map(line => {
+        const separator = line.indexOf("|");
+        return separator < 0 ? { title: line.trim(), text: "" } : { title: line.slice(0, separator).trim(), text: line.slice(separator + 1).trim() };
+      });
+      await api("/admin/releases", { method: "POST", body: { id: release?.id, modId, version: $("#release-version").value, variant: $("#release-variant").value, status: $("#release-status-edit").value, notes: entries, artifacts: files } });
+      close(); await navigate(); message("Release saved.");
+    } catch (error) { $(".form-error", $("#release-form")).textContent = error.message; }
+  };
+}
+const actions = {
+  mod_created: "Mod created", mod_updated: "Mod updated", mod_assignments_changed: "Mod assignments changed",
+  login_succeeded: "Login successful", login_failed: "Login failed", logout: "Logged out",
+  session_expired: "Session expired", sessions_revoked: "Sessions revoked", session_revoked: "Session revoked",
+  tester_created: "Tester created", tester_updated: "Tester updated", tester_active: "Tester activated",
+  tester_suspended: "Tester suspended", tester_revoked: "Tester revoked", code_changed: "Code changed",
+  download_failed: "Download failed", download_authorized: "Download authorized", settings_updated: "Settings updated",
+  release_draft: "Draft release saved", release_published: "Release published", release_withdrawn: "Release withdrawn",
+  drive_connected: "Google Drive connected", drive_oauth_configured: "Google OAuth settings saved",
+  admin_code_changed: "Admin code changed", admin_code_change_failed: "Admin code change failed"
+};
+function readable(value) {
+  if (value === null || value === undefined) return "Blank";
+  if (typeof value !== "object") return String(value);
+  return Object.entries(value).map(([key, item]) => key + " · " + (item === null ? "Default / unlimited" : (typeof item === "object" ? readable(item) : item))).join("\n");
+}
+async function loadHistory() {
+  const params = new URLSearchParams({ offset: historyOffset });
+  for (const [id, key] of [["query", "q"], ["kind", "kind"], ["action", "action"], ["sort", "sort"], ["actor", "actor"], ["subject", "subject"], ["ip", "ip"], ["from", "from"], ["to", "to"]]) if ($("#history-" + id).value) params.set(key, $("#history-" + id).value);
+  const result = await api("/admin/history?" + params);
+  historyTotal = result.total;
+  $("#history-count").textContent = result.total + " matching actions";
+  $("#history-list").innerHTML = result.records.map(record =>
+    '<article class="history-card"><div class="history-heading"><h2>' + text(actions[record.action] || record.action.replaceAll("_", " ")) + '</h2><time>' + eastern(record.at) + '</time></div><div class="history-context"><strong>' + text(record.subject_name || "Unknown account") + '</strong><span>Action by ' + text(record.actor_name) + '</span><span>Request IP ' + text(record.ip) + '</span></div>' + (record.reason ? '<p class="notice">' + text(record.reason) + "</p>" : "") + '<div class="history-change"><div><span>Before</span><p>' + text(readable(record.before)) + '</p></div><div><span>After</span><p>' + text(readable(record.after)) + '</p></div></div><details><summary>Full record</summary><p class="small">UTC · ' + text(record.at) + '<br>Session reference · ' + text(record.session_ref) + '<br>Record ID · ' + text(record.id) + "</p></details></article>"
+  ).join("") || '<p class="notice">No matching actions.</p>';
+  $("#history-prev").disabled = !historyOffset; $("#history-next").disabled = historyOffset + 50 >= historyTotal;
+}
+async function download(kind) {
+  try { const result = await api("/downloads/request", { method: "POST", body: { kind, modId } }); window.location.assign(result.url); }
+  catch { dialog("Download Failed", '<button class="btn" data-close>Close</button>'); }
+}
+$("#login-form").onsubmit = async event => {
+  event.preventDefault(); $("#login-error").hidden = true;
+  const button = $("button", event.currentTarget); button.disabled = true;
+  try {
+    signedIn(await api("/login", { method: "POST", body: { code: $("#login-code").value } }));
+    $("#login-code").value = ""; await navigate();
+  } catch (error) { $("#login-error").textContent = error.message; $("#login-error").hidden = false; }
+  finally { button.disabled = false; }
+};
+$("#signout").onclick = async () => {
+  try { await api("/logout", { method: "POST", body: {} }); showLogin(); location.hash = "portal"; }
+  catch (error) { message(error.message, true); }
+};
+$("#open-updater").onclick = async () => {
+  if (!portal) await loadPortal();
+  dialog("Check / update " + portal.mod.name, '<div id="web-updater"></div>');
+  updaterUI = mountUpdater($("#web-updater"), { api, modId, modName: portal.mod.name, releases: portal.releases });
+};
+$("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else updaterUI = null; });
+$("#mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
+$("#new-mod").onclick = () => editMod();
+$("#all-notes").onclick = async () => {
+  if (!portal) await loadPortal();
+  dialog("All release notes", portal.releases.map(release => "<h3>Version " + text(release.version) + '</h3><ul class="changes-list">' + notesHTML(release.notes) + "</ul>").join("") || "<p>Release notes have not been published yet.</p>");
+};
+$("#new-tester").onclick = () => editAccount();
+$("#admin-code-form").onsubmit = async event => {
+  event.preventDefault();
+  const errorMessage = $("#admin-code-error"); errorMessage.hidden = true;
+  const submit = $("button", event.currentTarget); submit.disabled = true;
+  try {
+    if ($("#admin-new-code").value !== $("#admin-confirm-code").value) throw new Error("New codes do not match");
+    await api("/admin/code", { method: "POST", body: { currentCode: $("#admin-current-code").value, newCode: $("#admin-new-code").value } });
+    event.target.reset(); showLogin(); location.hash = "portal"; message("Admin code changed. Sign in with your new code.");
+  } catch (error) { errorMessage.textContent = error.message; errorMessage.hidden = false; }
+  finally { $("#admin-current-code").value = ""; submit.disabled = false; }
+};
+$("#tester-search").oninput = renderTesters;
+$("#new-release").onclick = () => releaseEditor();
+$("#settings-form").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const limits = Object.fromEntries(["full", "update", "ipFull", "ipUpdate"].map(key => [key, number($("#setting-" + key).value)]));
+    limits.period = $("#setting-period").value;
+    await saveSettings({ ...config, limits });
+  } catch (error) { message(error.message, true); }
+};
+$("#priority-form").onsubmit = async event => {
+  event.preventDefault();
+  try { await saveSettings({ ...config, priorityTitle: $("#priority-edit-title").value, priorityText: $("#priority-edit-text").value }); }
+  catch (error) { message(error.message, true); }
+};
+$("#history-form").onsubmit = async event => { event.preventDefault(); historyOffset = 0; try { await loadHistory(); } catch (e) { message(e.message, true); } };
+$("#history-form").onreset = () => { historyOffset = 0; setTimeout(() => loadHistory().catch(e => message(e.message, true)), 0); };
+$("#history-prev").onclick = async () => { historyOffset = Math.max(0, historyOffset - 50); await loadHistory(); };
+$("#history-next").onclick = async () => { historyOffset += 50; await loadHistory(); };
+$("#drive-form").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await api("/drive/config", { method: "PUT", body: { clientId: $("#drive-client").value, clientSecret: $("#drive-secret").value } });
+    $("#drive-secret").value = ""; await navigate(); message("Connection settings saved.");
+  } catch (error) { message(error.message, true); }
+};
+$("#connect-drive").onclick = async () => {
+  try { window.location.assign((await api("/drive/start", { method: "POST", body: {} })).url); }
+  catch (error) { message(error.message, true); }
+};
+$(".close").onclick = close;
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.hasAttribute("data-close")) close();
+  if (button.dataset.download) download(button.dataset.download);
+  if (button.dataset.editAccount) editAccount(button.dataset.editAccount);
+  if (button.dataset.editRelease) releaseEditor(button.dataset.editRelease);
+  if (button.dataset.editMod) editMod(button.dataset.editMod);
+});
+window.addEventListener("hashchange", () => navigate());
+try { signedIn(await api("/me")); await navigate(); } catch { showLogin(); }

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Mod Testing Portal · TPG Mods</title>
+  <link rel="stylesheet" href="/testing/portal.css">
+  <script type="module" src="/testing/portal.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar"><div class="topinner">
+    <a class="brand" href="/"><span class="brand-square" aria-hidden="true">TPG</span>TPG Mods</a>
+    <nav class="toplinks" aria-label="Main navigation">
+      <a href="#portal" data-signed hidden>Testing Portal</a>
+      <a href="#testers" data-admin hidden>Testers</a>
+      <a href="#mods" data-admin hidden>Mods</a>
+      <a href="#content" data-admin hidden>Content</a>
+      <a href="#settings" data-admin hidden>Settings</a>
+      <a href="#history" data-admin hidden>History</a>
+      <a href="#integration" data-admin hidden>Drive connection</a>
+      <span data-account class="account"></span>
+      <button id="signout" data-signed hidden>Sign out</button>
+    </nav>
+  </div></header>
+  <div class="mod-bar" data-signed hidden><div class="shell"><label for="mod-switcher">Your mods</label><select id="mod-switcher" aria-label="Switch mod"></select><span id="mod-description" class="small"></span></div></div>
+  <main id="main" class="shell">
+    <p id="page-message" role="status" class="notice" hidden></p>
+    <section id="login-view" class="panel login-panel" hidden>
+      <div class="eyebrow">TPG Mods</div><h1>Mod Testing Portal</h1>
+      <p>Enter the access code assigned by TPG.</p>
+      <form id="login-form">
+        <div class="field"><label for="login-code">Access code</label><input id="login-code" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required maxlength="128"></div>
+        <p id="login-error" role="alert" hidden></p>
+        <button class="btn primary" type="submit">Sign in</button>
+      </form>
+    </section>
+    <section id="portal-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Mod Testing Portal</div><h1>Welcome back, <span id="welcome-name"></span>.</h1><p>Latest build, updater and release notes for your selected mod.</p></div></div>
+      <div class="stack">
+        <section class="panel hero">
+          <div class="hero-copy"><div class="row spread"><span class="eyebrow">Current test build</span><span class="tag" id="variant">Standard</span></div><h2 id="mod-name">TPG Raider Drone</h2><p id="latest-version">Release files are being prepared.</p><img class="hero-art" id="mod-art" src="/testing/assets/raider.png" alt="TPG Raider Drone side profile"></div>
+          <div class="download-block">
+            <div class="status"><div><strong id="release-status">Release pending</strong><p id="installed-status">Installed version has not been checked.</p></div></div>
+            <div class="actions"><button class="btn primary" id="open-updater">Check / update mod</button><button class="btn" data-download="full" disabled>Download full mod</button></div>
+            <span id="download-meta" class="small download-meta">Downloads will be available when a release is published.</span>
+
+          </div>
+            <section class="latest-notes"><div class="row spread"><h3>Latest release notes</h3><span class="small" id="notes-version"></span></div><ul id="latest-notes" class="changes-list"></ul><p id="notes-empty" class="small">Release notes have not been published yet.</p><button class="textbtn" id="all-notes">View all release notes</button></section>
+        </section>
+        <div class="resources"><button class="resource" data-download="kneeboard" disabled><strong>Kneeboard pack</strong><span>Latest complete set</span></button><button class="resource" disabled><strong>Owner’s manual</strong><span>Currently unavailable</span></button></div>
+        <section class="panel test-prompt"><h3>Priority Testing</h3><h4 id="priority-title"></h4><p id="priority-text">Priority testing instructions have not been posted yet.</p></section>
+      </div>
+    </section>
+    <section id="testers-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Testers</h1><p>Assign names and reusable access codes. Change status or credentials to revoke existing sessions.</p></div><button class="btn primary" id="new-tester">Create tester</button></div>
+      <label class="field">Find a tester<input type="search" id="tester-search" placeholder="Username or status"></label>
+      <div id="tester-list" class="admin-list"></div>
+    </section>
+    <section id="settings-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Settings</h1><p>Limits and counters are visible to administrators. Blank means unlimited.</p></div></div>
+      <form id="admin-code-form" class="panel padded">
+        <h2>Change admin code</h2><p>Codes are case sensitive. Use 12–128 characters, including punctuation if desired. Spaces are not accepted.</p>
+        <label class="field">Current admin code<input id="admin-current-code" type="password" autocomplete="current-password" required maxlength="128"></label>
+        <div class="split"><label class="field">New admin code<input id="admin-new-code" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><label class="field">Confirm new code<input id="admin-confirm-code" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label></div>
+        <p class="small">Changing your code signs out all admin sessions. Sign in again with your new code.</p><button class="btn primary">Change admin code</button><p id="admin-code-error" role="alert" hidden></p>
+      </form>
+      <form id="settings-form" class="panel padded">
+        <div class="split"><div class="field"><label for="setting-full">Full downloads per tester</label><input type="number" min="0" max="100000" id="setting-full"></div><div class="field"><label for="setting-update">Updates per tester</label><input type="number" min="0" max="100000" id="setting-update"></div></div>
+        <div class="split"><div class="field"><label for="setting-ipFull">Full downloads per IP</label><input type="number" min="0" max="100000" id="setting-ipFull"></div><div class="field"><label for="setting-ipUpdate">Updates per IP</label><input type="number" min="0" max="100000" id="setting-ipUpdate"></div></div>
+        <div class="field"><label for="setting-period">Counting period</label><select id="setting-period"><option value="release">Per release</option><option value="daily">Per day · Eastern Time</option><option value="total">Total</option></select></div>
+        <p class="small">A blocked download displays “Download Failed” to the tester. The reason is recorded in admin history.</p>
+        <div class="form-actions"><button class="btn primary">Save settings</button></div>
+      </form>
+    </section>
+    <section id="mods-view" data-view hidden><div class="greeting"><div><div class="eyebrow">Administration</div><h1>Mods</h1><p>Create mods, manage availability and set download limits. Assign access from each tester’s Manage screen.</p></div><button id="new-mod" class="btn primary">Create mod</button></div><div id="mod-list" class="admin-list"></div></section>
+    <section id="content-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Release content</h1><p>Manage release notes and Priority Testing. Draft releases are visible to administrators.</p></div><button class="btn" id="new-release">New draft release</button></div>
+      <form id="priority-form" class="panel padded">
+        <h2>Priority Testing</h2><div class="field"><label for="priority-edit-title">Testing focus</label><input id="priority-edit-title" maxlength="160"></div>
+        <div class="field"><label for="priority-edit-text">Instructions</label><textarea id="priority-edit-text" rows="5" maxlength="6000"></textarea></div>
+        <button class="btn primary">Save Priority Testing</button>
+      </form>
+      <div id="release-list" class="admin-list"></div>
+    </section>
+    <section id="history-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Action history</h1><p>Login, logout, downloads and administrative changes. Times are shown in Eastern Time.</p></div></div>
+      <form id="history-form" role="search" class="panel padded">
+        <div class="field"><label for="history-query">Search history</label><input id="history-query" type="search" placeholder="Tester, IP, action, setting or reason"></div>
+        <div class="filter-grid">
+          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option></select></label>
+          <label class="field">Action<input id="history-action" placeholder="For example login_succeeded"></label>
+          <label class="field">Sort by<select id="history-sort"><option value="newest">Time · newest first</option><option value="oldest">Time · oldest first</option><option value="testerAsc">Tester · A to Z</option><option value="testerDesc">Tester · Z to A</option></select></label>
+        </div>
+        <details><summary>Filter by person, IP or date</summary><div class="filter-grid">
+          <label class="field">Action by<input id="history-actor"></label><label class="field">Tester<input id="history-subject"></label><label class="field">Request IP<input id="history-ip"></label>
+          <label class="field">From date (Eastern)<input type="date" id="history-from"></label><label class="field">Through date (Eastern)<input type="date" id="history-to"></label>
+        </div></details>
+        <div class="row spread"><span id="history-count" class="small" role="status"></span><div class="row"><button class="btn" type="reset">Reset filters</button><button class="btn primary">Apply filters</button></div></div>
+      </form>
+      <div id="history-list" class="history-results"></div><div class="row pager"><button class="btn" id="history-prev">Previous</button><button class="btn" id="history-next">Next</button></div>
+    </section>
+    <section id="integration-view" data-view hidden>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Google Drive connection</h1><p>Authorize the portal to retrieve selected private release files.</p></div></div>
+      <div class="panel padded"><p id="drive-status"></p><p class="small" id="drive-redirect"></p>
+        <p class="small">The server identity can read files in the testing resources folder. Testers receive authenticated downloads through this portal.</p><details><summary>Advanced · OAuth connection settings</summary><form id="drive-form"><div class="field"><label for="drive-client">Google OAuth client ID</label><input id="drive-client" autocomplete="off" required></div><div class="field"><label for="drive-secret">Google OAuth client secret</label><input id="drive-secret" type="password" autocomplete="off" required></div><button class="btn" type="submit">Save connection settings</button></form>
+        <button class="btn primary" id="connect-drive">Authorize Google Drive</button>
+        <p class="small">Credentials are encrypted on the server. Google authorization is performed by the administrator.</p></details>
+      </div>
+    </section>
+    <footer class="footer"><span>TPG Mods · Closed testing</span><span>Private tester access</span><a href="/">Public site</a></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-head"><div><p class="eyebrow">TPG Mods</p><h2 id="modal-title"></h2></div><button class="close" aria-label="Close dialog">×</button></div><div id="modal-body"></div></dialog>
+</body>
+</html>

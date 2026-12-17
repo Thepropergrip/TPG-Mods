@@ -1,0 +1,108 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS portal_mods (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived')),
+  description TEXT NOT NULL DEFAULT '',
+  priority_title TEXT NOT NULL DEFAULT '',
+  priority_text TEXT NOT NULL DEFAULT '',
+  limits_json TEXT NOT NULL DEFAULT '{}'
+);
+INSERT OR IGNORE INTO portal_mods(id,name) VALUES('raider','TPG Raider Drone');
+CREATE TABLE IF NOT EXISTS portal_accounts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE BINARY,
+  code_hash TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK(role IN ('admin','tester')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','suspended','revoked')),
+  auth_version INTEGER NOT NULL DEFAULT 1,
+  full_limit INTEGER,
+  update_limit INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  hash TEXT PRIMARY KEY,
+  audit_id TEXT NOT NULL UNIQUE,
+  account_id TEXT NOT NULL REFERENCES portal_accounts(id),
+  auth_version INTEGER NOT NULL,
+  csrf TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS portal_account_mods (
+  account_id TEXT NOT NULL REFERENCES portal_accounts(id),
+  mod_id TEXT NOT NULL REFERENCES portal_mods(id),
+  full_limit INTEGER,
+  update_limit INTEGER,
+  PRIMARY KEY(account_id,mod_id)
+);
+CREATE INDEX IF NOT EXISTS portal_sessions_account ON portal_sessions(account_id);
+CREATE TABLE IF NOT EXISTS portal_audit (
+  id TEXT PRIMARY KEY,
+  at TEXT NOT NULL,
+  actor_id TEXT,
+  actor_name TEXT NOT NULL,
+  subject_id TEXT,
+  subject_name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  session_ref TEXT NOT NULL,
+  before_json TEXT,
+  after_json TEXT,
+  reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS portal_audit_time ON portal_audit(at);
+CREATE INDEX IF NOT EXISTS portal_audit_subject ON portal_audit(subject_name,at);
+CREATE INDEX IF NOT EXISTS portal_audit_ip ON portal_audit(ip,at);
+CREATE TRIGGER IF NOT EXISTS portal_audit_no_update BEFORE UPDATE ON portal_audit
+BEGIN SELECT RAISE(ABORT,'Audit records are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS portal_audit_no_delete BEFORE DELETE ON portal_audit
+BEGIN SELECT RAISE(ABORT,'Audit records are append-only'); END;
+CREATE TABLE IF NOT EXISTS portal_settings (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  limits_json TEXT NOT NULL,
+  priority_title TEXT NOT NULL DEFAULT '',
+  priority_text TEXT NOT NULL DEFAULT ''
+);
+INSERT OR IGNORE INTO portal_settings(id,limits_json) VALUES(1,'{"full":null,"update":null,"ipFull":null,"ipUpdate":null,"period":"release"}');
+CREATE TABLE IF NOT EXISTS portal_releases (
+  id TEXT PRIMARY KEY,
+  mod_id TEXT NOT NULL DEFAULT 'raider',
+  version TEXT NOT NULL,
+  variant TEXT NOT NULL DEFAULT 'Standard',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','withdrawn')),
+  notes_json TEXT NOT NULL DEFAULT '[]',
+  artifacts_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  published_at TEXT
+);
+CREATE INDEX IF NOT EXISTS portal_releases_status ON portal_releases(status,published_at);
+CREATE TABLE IF NOT EXISTS portal_downloads (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES portal_accounts(id),
+  release_id TEXT NOT NULL REFERENCES portal_releases(id),
+  kind TEXT NOT NULL,
+  period TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS portal_downloads_account ON portal_downloads(account_id,kind,period);
+CREATE INDEX IF NOT EXISTS portal_downloads_ip ON portal_downloads(ip,kind,period);
+CREATE TABLE IF NOT EXISTS portal_login_limits (
+  id TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS portal_integration (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  encrypted_config TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS portal_oauth_states (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);

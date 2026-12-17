@@ -13,3 +13,6 @@ dist/
 *.blend
 *.edm
 Thumbs.db
+.wrangler/
+.dev.vars
+scripts/prepare-drive-connection.mjs

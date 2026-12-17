@@ -10,6 +10,7 @@ function renderTopbar() {
     <div class="topbar-contact">
       <a class="topbar-liveries" href="/#liveries">Liveries</a>
       <a class="topbar-discord" href="https://discord.gg/A9WzsQEZ8" target="_blank" rel="noopener noreferrer" aria-label="Join TPG DCS Mods and Tools on Discord (opens in a new tab)"><img src="/assets/discord-symbol-blurple.svg" width="24" height="18" alt="" aria-hidden="true">Discord</a>
+      <a class="topbar-portal" href="/testing/">Testing Portal</a>
       <a class="topbar-email" href="mailto:Thepropergrip@gmail.com"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.76 7.76a6 6 0 0 0 0 8.48m8.48-8.48a6 6 0 0 1 0 8.48M4.93 4.93a10 10 0 0 0 0 14.14m14.14-14.14a10 10 0 0 1 0 14.14"/></svg>Email us</a>
     </div>
   </nav>
