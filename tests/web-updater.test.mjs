@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
-import { safeParts, verifyManifest, hash, checkFiles, stageFile, applyFiles, restoreFiles, maybeFile, readJournal } from '../site/testing/updater-engine.js';
+import { safeParts, verifyManifest, hash, checkFiles, stageFile, applyFiles, restoreFiles, maybeFile, readJournal, modFilesOnly } from '../site/testing/updater-engine.js';
+import { selectedZip } from '../site/testing/zip-download.js';
 
 class Directory {
   constructor(name, state = { files: new Map(), directories: new Set(['']), fail: null }, prefix = '') { this.name = name; this.state = state; this.prefix = prefix; }
@@ -80,4 +81,21 @@ test('browser updater removes only obsolete files that match a signed known hash
   await applyFiles(root,transaction,manifest,[current]);
   assert.equal(await maybeFile(root,'old.lua'),null);assert.equal(await (await maybeFile(root,'custom.lua')).text(),'user modified');
   await restoreFiles(root,transaction);assert.equal(await (await maybeFile(root,'old.lua')).text(),'known obsolete');
+});
+test('whole-mod repair excludes kneeboard pages and documentation from both replacements and deletions', async () => {
+  const root=new Directory('Test_Mod'),transaction=new Directory('Backup');
+  await root.put('KNEEBOARD/personal.png','personal current page');await root.put('Documentation/Kneeboard/custom.pdf','my manual');
+  const current=await entry('entry.lua','current'),page=await entry('KNEEBOARD/personal.png','release page');
+  const manifest=modFilesOnly({version:'1.0',files:[current,page],obsolete:[{path:'Documentation/Kneeboard/custom.pdf',hashes:[await hash(new Blob(['my manual']))]}]});
+  assert.equal(manifest.files.length,1);assert.equal(manifest.obsolete.length,0);
+  await stage(transaction,current,'current');await applyFiles(root,transaction,manifest,[current]);
+  assert.equal(await (await maybeFile(root,'KNEEBOARD/personal.png')).text(),'personal current page');
+  assert.equal(await (await maybeFile(root,'Documentation/Kneeboard/custom.pdf')).text(),'my manual');
+});
+test('selected kneeboard downloads produce a standard ZIP containing only selected files', async () => {
+  const archive=new Uint8Array(await (await selectedZip([{name:'Guide.png',blob:new Blob(['first page'])},{name:'Second.png',blob:new Blob(['second page'])}])).arrayBuffer());
+  const view=new DataView(archive.buffer),decoder=new TextDecoder();let offset=0;const entries=[];
+  while(view.getUint32(offset,true)===0x04034b50){const length=view.getUint16(offset+26,true),size=view.getUint32(offset+18,true);entries.push({name:decoder.decode(archive.slice(offset+30,offset+30+length)),text:decoder.decode(archive.slice(offset+30+length,offset+30+length+size))});offset+=30+length+size;}
+  assert.deepEqual(entries,[{name:'Guide.png',text:'first page'},{name:'Second.png',text:'second page'}]);
+  assert.equal(view.getUint32(offset,true),0x02014b50);assert.equal(view.getUint16(archive.length-12,true),2);
 });

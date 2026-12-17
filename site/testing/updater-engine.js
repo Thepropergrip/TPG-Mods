@@ -37,6 +37,14 @@ export async function verifyManifest(envelope, publicKey = signingKey) {
     safeParts(old.path);
     if (paths.has(old.path.toLowerCase()) || !Array.isArray(old.hashes) || old.hashes.some(h => !/^[a-f0-9]{64}$/.test(h))) throw Error('Invalid obsolete file information.');
   }
+  if (manifest.kneeboard) {
+    const kb = manifest.kneeboard, names = new Set();
+    if (!Number.isSafeInteger(kb.archiveSize) || kb.archiveSize <= 0 || !Array.isArray(kb.files) || kb.files.length > 1000) throw Error('Invalid kneeboard manifest.');
+    for (const file of kb.files) {
+      if (safeParts(file.path).length !== 1 || names.has(file.path.toLowerCase()) || !/^[a-f0-9]{64}$/.test(file.sha256) || ![0,8].includes(file.method) || ![file.size,file.offset,file.compressedSize].every(n => Number.isSafeInteger(n) && n >= 0) || file.size > 104857600 || file.offset > kb.archiveSize-file.compressedSize) throw Error('Invalid kneeboard file information.');
+      names.add(file.path.toLowerCase());
+    }
+  }
   return manifest;
 }
 export async function checkFiles(root, manifest, progress = () => {}) {
@@ -49,6 +57,10 @@ export async function checkFiles(root, manifest, progress = () => {}) {
     progress(++completed, manifest.files.length);
   }
   return changed;
+}
+export function modFilesOnly(manifest) {
+  const isKneeboard = path => path.split('/').some(part => part.toLowerCase() === 'kneeboard');
+  return { ...manifest, files: manifest.files.filter(file => !isKneeboard(file.path)), obsolete: (manifest.obsolete || []).filter(file => !isKneeboard(file.path)) };
 }
 export async function writeFile(root, path, content) {
   const handle = await fileHandle(root, path, true), writer = await handle.createWritable();

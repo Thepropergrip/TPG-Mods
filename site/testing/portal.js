@@ -1,4 +1,5 @@
 import { mountUpdater } from './web-updater.js';
+import { mountKneeboards } from './kneeboards.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
@@ -70,6 +71,7 @@ async function loadPortal() {
   $("#latest-notes").innerHTML = notesHTML(latest?.notes || []);
   $("#notes-empty").hidden = !!latest?.notes.length;
   $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
+  $("#open-kneeboards").disabled = !latest?.available.kneeboard || !latest?.available.manifest;
   $("#open-updater").disabled = !latest?.available.manifest || !latest?.available.update;
   $("#priority-title").textContent = portal.priorityTitle;
   $("#priority-text").textContent = portal.priorityText || "Priority testing instructions have not been posted yet.";
@@ -244,10 +246,14 @@ $("#signout").onclick = async () => {
 };
 $("#open-updater").onclick = async () => {
   if (!portal) await loadPortal();
-  dialog("Check / update " + portal.mod.name, '<div id="web-updater"></div>');
+  dialog("Auto Update or Repair · " + portal.mod.name, '<div id="web-updater"></div>');
   updaterUI = mountUpdater($("#web-updater"), { api, modId, modName: portal.mod.name, releases: portal.releases });
 };
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else updaterUI = null; });
+$("#open-kneeboards").onclick = () => {
+  dialog("Kneeboard tools · " + portal.mod.name, '<div id="kneeboard-tools"></div>');
+  updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name });
+};
 $("#mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
 $("#new-mod").onclick = () => editMod();
 $("#all-notes").onclick = async () => {

@@ -1,7 +1,7 @@
-import { verifyManifest, checkFiles, maybeFile, stageFile, applyFiles, readJournal, restoreFiles, saveJournal } from './updater-engine.js';
+import { verifyManifest, checkFiles, maybeFile, stageFile, applyFiles, readJournal, restoreFiles, saveJournal, modFilesOnly } from './updater-engine.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const size = bytes => (bytes / 1048576).toFixed(1) + ' MB';
-async function recoveryStore(modId, value) {
+export async function recoveryStore(modId, value) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('tpg-updater-recovery', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('handles');
@@ -19,11 +19,11 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
   const state = { busy: false };
   let supported = !!window.showDirectoryPicker && typeof DecompressionStream === 'function';
   try { new DecompressionStream('deflate-raw'); } catch { supported = false; }
-  container.innerHTML = '<p>Check your installation and apply the latest files here. No app installation is required. Local file contents stay on your computer.</p>' +
+  container.innerHTML = '<p>Check your installation and apply the latest files here. No app installation is required. Local file contents stay on your computer. Kneeboard files are managed separately and are left alone by this tool.</p>' +
     (supported ? '<ol class="updater-steps"><li>Select your installed <strong>' + escape(modName) + '</strong> folder.</li><li>Review the version and changes.</li><li>Choose a backup folder in Documents, close DCS and install.</li></ol>' : '<p class="notice">Automatic updates need a desktop browser with folder access, such as current Chrome, Edge or Brave. You can check your version by selecting entry.lua below, or use Download full mod for manual installation.</p>') +
     '<div class="row"><button class="btn primary" id="web-choose" ' + (supported ? '' : 'hidden') + '>Choose mod folder</button><label class="btn file-button">Check version from entry.lua<input id="web-version-file" type="file" accept=".lua"></label></div>' +
     '<p id="web-status" role="status" class="notice">Choose the installed folder containing entry.lua.</p><div id="web-version" class="version-summary"></div><section id="web-comparison" hidden><h3>Installed files compared with latest</h3><p id="web-comparison-summary"></p><label class="field">Find a file<input type="search" id="web-file-search" placeholder="File name, folder, changed, missing or matching"></label><div id="web-file-list" class="comparison-list"></div><button id="web-more-files" class="textbtn" hidden>Show more files</button></section><details id="web-notes"><summary>Release notes</summary><div id="web-notes-content"></div></details>' +
-    '<div id="web-install-setup" hidden><p id="web-required"></p><button class="btn" id="web-backup">Choose backup folder in Documents</button><p id="web-backup-name" class="small"></p><label class="check-label"><input id="web-dcs" type="checkbox">DCS is closed.</label><p class="small">Changed files are backed up before replacement. Custom files and saved captures are preserved. Keep this page open until the update finishes.</p><button id="web-install" class="btn primary" disabled>Install update</button></div>' +
+    '<div id="web-install-setup" hidden><p id="web-required"></p><button class="btn" id="web-backup">Choose backup folder in Documents</button><p id="web-backup-name" class="small"></p><label class="check-label"><input id="web-dcs" type="checkbox">DCS is closed.</label><p class="small">Changed files are backed up before replacement. Custom files and saved captures are preserved. Keep this page open until the update finishes.</p><button id="web-install" class="btn primary" disabled>Apply update or repair</button></div>' +
     '<button id="web-restore" class="btn" hidden>Restore previous files</button><p id="web-backup-status" class="small"></p>';
   const $ = selector => container.querySelector(selector);
   const tell = message => { $('#web-status').textContent = message; };
@@ -87,7 +87,7 @@ export function mountUpdater(container, { api, modId, modName, releases }) {
       const grant = await api('/downloads/request', { method: 'POST', body: { kind: 'manifest', modId } });
       const result = await fetch(grant.url, { credentials: 'same-origin', cache: 'no-store' });
       if (!result.ok) throw Error('Download Failed');
-      const candidate = await verifyManifest(await result.json());
+      const candidate = modFilesOnly(await verifyManifest(await result.json()));
       if (candidate.root.toLowerCase() !== root.name.toLowerCase() || candidate.version !== releases[0]?.version) throw Error('The selected folder does not match the current mod release.');
       changed = await checkFiles(root, candidate, (done,total) => { if (done % 25 === 0 || done === total) tell('Checking installed files · ' + done + ' of ' + total); });
       manifest = candidate;
