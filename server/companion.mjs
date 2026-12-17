@@ -4,7 +4,7 @@ const PATH=/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*[\\:\x00-\x1f])[A-Za-z0-9 _
 export function cleanCompanionReport(data) {
  if(!data||typeof data!=='object'||!["analyzing","analyzed","downloading","installing","complete","restored","failed"].includes(data.stage))throw Object.assign(new Error('Invalid helper report'),{status:400});
  const result={stage:data.stage,message:String(data.message||'').slice(0,240),installedVersion:String(data.installedVersion||'Unknown').slice(0,80),latestVersion:String(data.latestVersion||'').slice(0,80),canRestore:data.canRestore===true};
- if(data.rows!==undefined){
+ if(data.rows!=null){
   if(!Array.isArray(data.rows)||data.rows.length>6000)throw Object.assign(new Error('Invalid helper report'),{status:400});
   result.rows=data.rows.map(r=>{
    if(typeof r.path!=='string'||r.path.length>300||!PATH.test(r.path)||r.path.split('/').some(p=>/[. ]$/.test(p))||!["matching","changed","missing","safety","present"].includes(r.status)||!Number.isSafeInteger(r.bytes)||r.bytes<0)throw Object.assign(new Error('Invalid helper report'),{status:400});

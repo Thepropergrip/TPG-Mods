@@ -279,6 +279,7 @@ test('helper access stops immediately for removed assignments, suspension, chang
 test('helper reports reject absolute and escaping paths and unsupported states',()=>{
  for(const path of ['../escape','C:/Users/file','/outside','bin/../outside','bin/file.dll:ads','bin/file.','bin\\escape'])assert.throws(()=>cleanCompanionReport({stage:'analyzed',rows:[{path,status:'missing',bytes:1}]}));
  assert.throws(()=>cleanCompanionReport({stage:'shell'}));
+ assert.equal(cleanCompanionReport({stage:'downloading',rows:null,message:'Downloading 1 of 2 files'}).stage,'downloading');
  assert.throws(()=>cleanCompanionReport({stage:'analyzed',rows:[{path:'safe.lua',status:'execute',bytes:1}]}));
  assert.deepEqual(cleanCompanionReport({stage:'analyzed',rows:[{path:'bin/test.dll',status:'safety',bytes:12}]}).rows,[{path:'bin/test.dll',status:'safety',bytes:12}]);
 });
