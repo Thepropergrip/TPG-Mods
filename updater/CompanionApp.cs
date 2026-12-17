@@ -27,7 +27,7 @@ internal sealed class CompanionApp:Form {
   readonly Label resultTitle=new Label{AutoSize=true,MaximumSize=new Size(520,0),Location=new Point(90,18),Font=new Font("Segoe UI",19,FontStyle.Bold)};
   readonly Label resultDetail=new Label{AutoSize=true,MaximumSize=new Size(520,0),Location=new Point(90,74)};
   readonly Button closeButton=new Button{Text="Close",Width=135,Height=43,Enabled=false,BackColor=Color.FromArgb(67,81,59),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
-  bool working=true,closeRequested;
+  bool working=true,closeRequested;string helpTopic="check";
   readonly HttpClient http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
   readonly string root,ticket,localId=Guid.NewGuid().ToString("N");
   HelperSession session;Manifest manifest;CompanionReport report;bool applying,closing;string job;
@@ -38,7 +38,7 @@ internal sealed class CompanionApp:Form {
     this.root=root;this.ticket=ticket;Text="TPG Raider Updater Tool";Size=new Size(720,480);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(247,246,242);
     var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(24)};
     panel.Controls.Add(new Label{Text="RAIDER / UPDATE AND KNEEBOARD TOOLS",AutoSize=true,Margin=new Padding(0,0,0,18),Font=new Font(Font,FontStyle.Bold)});panel.Controls.Add(status);
-    var help=new Button{Text="Help · step by step",Width=180,Height=36,BackColor=Color.FromArgb(225,232,217),FlatStyle=FlatStyle.Flat,Margin=new Padding(0,0,0,16)};help.Click+=(s,e)=>{using(var guide=new CompanionHelp())guide.ShowDialog(this);};panel.Controls.Add(help);
+    var help=new Button{Text="Help · step by step",Width=180,Height=36,BackColor=Color.FromArgb(225,232,217),FlatStyle=FlatStyle.Flat,Margin=new Padding(0,0,0,16)};help.Click+=(s,e)=>{using(var guide=new CompanionHelp(helpTopic))guide.ShowDialog(this);};panel.Controls.Add(help);
     resultPanel.Controls.Add(resultIcon);resultPanel.Controls.Add(resultTitle);resultPanel.Controls.Add(resultDetail);panel.Controls.Add(resultPanel);panel.Controls.Add(progress);panel.Controls.Add(hint);panel.Controls.Add(closeButton);closeButton.Click+=(s,e)=>Close();Controls.Add(panel);
     http.Timeout=TimeSpan.FromMinutes(5);http.DefaultRequestHeaders.Add("Origin",Origin);http.DefaultRequestHeaders.UserAgent.ParseAdd("TPG-Raider-Tools/2.0");
     Shown+=async(s,e)=>{
@@ -50,7 +50,7 @@ internal sealed class CompanionApp:Form {
   }
   void Tell(string text){status.Visible=true;status.Text=text;}
   void ShowReport(CompanionReport value,string mode){
-    var outcome=CompanionOutcome.From(value,mode);working=false;progress.Visible=false;status.Visible=false;resultPanel.Visible=true;resultPanel.BackColor=outcome.Success?Color.FromArgb(234,245,229):value.stage=="failed"?Color.FromArgb(255,237,232):Color.FromArgb(255,244,207);
+    helpTopic="result";var outcome=CompanionOutcome.From(value,mode);working=false;progress.Visible=false;status.Visible=false;resultPanel.Visible=true;resultPanel.BackColor=outcome.Success?Color.FromArgb(234,245,229):value.stage=="failed"?Color.FromArgb(255,237,232):Color.FromArgb(255,244,207);
     resultIcon.Text=outcome.Success?"✓":"!";resultIcon.ForeColor=outcome.Success?Color.FromArgb(39,106,46):Color.FromArgb(143,88,12);resultTitle.ForeColor=resultIcon.ForeColor;resultTitle.Text=outcome.Title;resultDetail.Top=resultTitle.Bottom+12;resultDetail.Text=outcome.Detail+(value.installedVersion==null?"":"\n\nInstalled: "+value.installedVersion+"     Latest: "+value.latestVersion);resultPanel.Height=Math.Max(170,resultDetail.Bottom+18);
     hint.Text=value.stage=="failed"?"Close this window, then start a new check in the portal.":outcome.Success?(mode=="kneeboard"?"You can close this window, or use the portal to replace existing kneeboard pages.":"Finished. You can close this window."):"Use the action at the top of the portal dialog to continue. Keep this window open while installing.";closeButton.Enabled=true;
   }
@@ -73,7 +73,7 @@ internal sealed class CompanionApp:Form {
   async Task<HelperFile> Source(string kind){return await Api<HelperFile>(Agent,new{download=kind});}
   string WorkerExe {get{return Engine.Target(root,CompanionWorker.Tools+"/"+Exe);}}
   async Task<CompanionReport> Worker(string command){
-    working=true;closeButton.Enabled=false;resultPanel.Visible=false;Tell(command=="analyze"?"Preparing version and file comparison...":"Installing and verifying files. Please wait...");progress.Visible=true;progress.Value=-1;
+    helpTopic=command=="analyze"?"check":"install";working=true;closeButton.Enabled=false;resultPanel.Visible=false;Tell(command=="analyze"?"Preparing version and file comparison...":"Installing and verifying files. Please wait...");progress.Visible=true;progress.Value=-1;
     var progressFile=Engine.Target(job,"progress.json");if(File.Exists(progressFile))File.Delete(progressFile);
     var work=Task.Run(()=>RaiderSandbox.Run(root,WorkerExe,new[]{"--worker",localId,session.mode,command}));
     while(!work.IsCompleted){
@@ -131,7 +131,7 @@ internal sealed class CompanionApp:Form {
       var next=await Api<HelperCommand>(Agent);var command=next.command;if(String.IsNullOrEmpty(command))continue;
       if(command=="close"){await NotifyClosed();closing=true;Close();return;}
       if(!new[]{"apply","add","overwrite"}.Contains(command))throw new Exception("Unsupported portal action.");
-      applying=true;working=true;closeButton.Enabled=false;resultPanel.Visible=false;Exception failure=null;
+      helpTopic="install";applying=true;working=true;closeButton.Enabled=false;resultPanel.Visible=false;Exception failure=null;
       try{
         Engine.DcsClosed();
         {
@@ -170,8 +170,8 @@ internal sealed class CompanionApp:Form {
   }
   static void Install(string root){
     Engine.DcsClosed();
-    using(var preparing=new Form{Text="TPG Raider Updater Tool",Size=new Size(560,185),StartPosition=FormStartPosition.CenterScreen,ControlBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(247,246,242)}){
-      var label=new Label{Dock=DockStyle.Top,Height=85,Padding=new Padding(22),Text="Preparing version and file comparison..."};var bar=new RaiderProgress{Location=new Point(24,100),Width=490};preparing.Controls.Add(label);preparing.Controls.Add(bar);preparing.Show();RaiderWindow.Front(preparing);Application.DoEvents();
+    using(var preparing=new Form{Text="TPG Raider Updater Tool",Size=new Size(560,225),StartPosition=FormStartPosition.CenterScreen,ControlBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(247,246,242)}){
+      var label=new Label{Dock=DockStyle.Top,Height=85,Padding=new Padding(22),Text="Preparing version and file comparison..."};var bar=new RaiderProgress{Location=new Point(24,100),Width=490};preparing.Controls.Add(label);preparing.Controls.Add(bar);var help=new Button{Text="Help",Location=new Point(414,135),Width=100,Height=32,BackColor=Color.FromArgb(225,232,217),FlatStyle=FlatStyle.Flat};help.Click+=(s,e)=>{using(var guide=new CompanionHelp("check"))guide.ShowDialog(preparing);};preparing.Controls.Add(help);preparing.Show();RaiderWindow.Front(preparing);Application.DoEvents();
       try{
         string target=CompanionSetup.PrepareAndCopy(root,Application.ExecutablePath,(done,total)=>{label.Text="Preparing version and file comparison\n"+done+" of "+total+" files prepared";bar.Value=total==0?-1:(int)(100L*done/total);Application.DoEvents();});
         using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Classes\tpg-raider"))CompanionSetup.Register(key,target);

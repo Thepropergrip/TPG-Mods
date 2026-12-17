@@ -1,3 +1,4 @@
+import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
 import { releaseNotesHTML,noteEditorHTML } from './release-notes.js';
@@ -306,6 +307,7 @@ $("#connect-drive").onclick = async () => {
   try { window.location.assign((await api("/drive/start", { method: "POST", body: {} })).url); }
   catch (error) { message(error.message, true); }
 };
+$('#login-help').onclick=()=>{dialog('Help · Raider Updater',companionHelp());wireHelpTopics($('#modal-body'),close);showHelpTopic($('#modal-body'),'sign-in');};
 $(".close").onclick = close;
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
