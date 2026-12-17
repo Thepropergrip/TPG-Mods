@@ -6,7 +6,15 @@ export function noteSummary(note){
  return value.match(/^.*?[.!?](?=\s|$)/)?.[0]||value;
 }
 export function notesHTML(notes){
- return notes.map(note=>'<li><p class="note-summary"><strong>'+escape(note.title)+':</strong> '+escape(noteSummary(note))+'</p><details class="note-details"><summary aria-label="Details: '+escape(note.title)+'">Details</summary><p>'+escape(note.text||note.summary||'')+'</p></details></li>').join('');
+ return notes.map(note=>'<li><p class="note-summary"><strong>'+escape(note.title)+':</strong> '+escape(noteSummary(note))+'</p></li>').join('');
+}
+export function releaseNotesHTML(releases,showVersions=true){
+ const shown=releases.filter(release=>release.notes?.length);
+ if(!shown.length)return '';
+ const heading=release=>showVersions?'<h3>Version '+escape(release.version)+'</h3>':'';
+ const brief=shown.map(release=>heading(release)+'<ul class="changes-list">'+notesHTML(release.notes)+'</ul>').join('');
+ const full=shown.map(release=>heading(release)+'<ul class="full-notes-list">'+release.notes.map(note=>'<li><strong>'+escape(note.title)+'</strong><p>'+escape(note.text||note.summary||'')+'</p></li>').join('')+'</ul>').join('');
+ return brief+'<details class="note-details release-details"><summary><span class="show-details-label">Show details</span><span class="hide-details-label">Hide details</span></summary><div class="full-notes-writeup">'+full+'</div></details>';
 }
 export function noteEditorHTML(note={}){
  return '<fieldset class="release-note-editor" data-note-editor><legend>Change</legend><label class="field">Title<input data-note-title required maxlength="120" value="'+escape(note.title)+'" placeholder="AP Route Mode"></label><label class="field">One-sentence summary<input data-note-summary required maxlength="300" value="'+escape(noteSummary(note))+'" placeholder="Increased maximum climb rate from 1,000 ft/min to 1,500 ft/min."></label><label class="field">Full details<textarea data-note-details rows="4" maxlength="2000" placeholder="Conditions, limitations and supporting explanation">'+escape(note.text)+'</textarea></label><button class="textbtn" type="button" data-remove-note>Remove change</button></fieldset>';

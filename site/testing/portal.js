@@ -1,6 +1,6 @@
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
-import { notesHTML,noteEditorHTML } from './release-notes.js';
+import { releaseNotesHTML,noteEditorHTML } from './release-notes.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
@@ -66,7 +66,7 @@ async function loadPortal() {
   $("#variant").textContent = latest?.variant || "Standard";
   $("#download-meta").textContent = latest?.files.full ? "Full ZIP · " + (latest.files.full.size / 1073741824).toFixed(2) + " GB · Manual installation" : "Downloads will be available when a release is published.";
   $("#notes-version").textContent = latest ? "Version " + latest.version : "";
-  $("#latest-notes").innerHTML = notesHTML(latest?.notes || []);
+  $("#latest-notes").innerHTML = releaseNotesHTML(latest?[latest]:[],false);
   $("#notes-empty").hidden = !!latest?.notes.length;
   $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
   $("#open-kneeboards").disabled = !latest?.available.kneeboard || !latest?.available.manifest;
@@ -255,7 +255,7 @@ $("#mod-switcher").onchange = async event => { modId = event.target.value; close
 $("#new-mod").onclick = () => editMod();
 $("#all-notes").onclick = async () => {
   if (!portal) await loadPortal();
-  dialog("All release notes", portal.releases.map(release => "<h3>Version " + text(release.version) + '</h3><ul class="changes-list">' + notesHTML(release.notes) + "</ul>").join("") || "<p>Release notes have not been published yet.</p>");
+  dialog("All release notes", releaseNotesHTML(portal.releases) || "<p>Release notes have not been published yet.</p>");
 };
 $("#new-tester").onclick = () => editAccount();
 $("#admin-code-form").onsubmit = async event => {
