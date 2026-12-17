@@ -1,3 +1,4 @@
+import {portalHelper} from './helper-files.mjs';
 import { companionRoute } from './companion.mjs';
 const ROOT = "/testing/api";
 const COOKIE = "__Host-tpg_session";
@@ -376,6 +377,7 @@ async function streamDownload(request, env, ctx, id) {
   }
   const item = JSON.parse(grant.artifacts_json)[grant.kind];
   try {
+    if(grant.kind==="updater"){const stored=await portalHelper(db,item,request.headers.get("Range"));if(!stored)throw Error('Current updater build is missing from private portal storage');return stored;}
     const headers = { Authorization: "Bearer " + await driveToken(env) };
     const range = request.headers.get("Range");
     if (range && !/^bytes=\d*-\d*$/.test(range)) reject(400, "Invalid range");

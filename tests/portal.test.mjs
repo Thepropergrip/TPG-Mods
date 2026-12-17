@@ -244,6 +244,20 @@ async function helperFixture() {
  assert.equal(start.status,200);const job=await start.json(),ticket=new URL(job.launch).searchParams.get('ticket');
  return {...f,tester,job,ticket};
 }
+test('private portal helper bytes require an active grant, verify hashes and support ranges',async()=>{
+ const f=await helperFixture(),bytes=new TextEncoder().encode('private updater fixture');
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ const artifact={driveId:'legacy-helper-reference',size:bytes.length,sha256:sha};
+ await f.db.prepare('UPDATE portal_releases SET artifacts_json=?').bind(JSON.stringify({updater:artifact})).run();
+ await f.db.prepare('INSERT INTO portal_helper_files VALUES(?,?,1,?)').bind(sha,bytes.length,new Date().toISOString()).run();
+ await f.db.prepare('INSERT INTO portal_helper_parts VALUES(?,0,?)').bind(sha,Buffer.from(bytes).toString('base64')).run();
+ const granted=await (await f.call('/downloads/request','POST',{kind:'updater',modId:'raider'},f.tester)).json(),path=granted.url.replace('/testing/api','');
+ assert.equal((await f.call(path)).status,401);
+ const full=await f.call(path,'GET',undefined,f.tester);assert.equal(full.status,200);assert.deepEqual(new Uint8Array(await full.arrayBuffer()),bytes);
+ const part=await f.call(path,'GET',undefined,f.tester,{Range:'bytes=2-5'});assert.equal(part.status,206);assert.equal(part.headers.get('Content-Range'),'bytes 2-5/'+bytes.length);assert.deepEqual(new Uint8Array(await part.arrayBuffer()),bytes.slice(2,6));
+ await f.db.prepare("UPDATE portal_helper_parts SET data_base64='YmFk'").run();assert.equal((await f.call(path,'GET',undefined,f.tester)).status,502);
+ await f.db.prepare('DELETE FROM portal_account_mods').run();assert.equal((await f.call(path,'GET',undefined,f.tester)).status,403);
+});
 test('helper tickets are single-use, scoped to an authenticated tester, and never store plaintext tokens',async()=>{
  const f=await helperFixture();
  assert.equal((await f.call('/companion/jobs/'+f.job.id)).status,401);
