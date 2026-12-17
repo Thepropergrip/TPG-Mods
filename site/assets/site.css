@@ -26,6 +26,7 @@ dialog{border:1px solid #d5d8ce;border-radius:6px;background:#f8f7f3;color:#3033
 .topbar-contact{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .topbar-discord,.topbar-email{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;font-weight:600}
 .topbar-contact a:hover{text-decoration:underline}
+.topbar .topbar-portal{display:inline-flex;align-items:center;gap:8px;position:relative;min-height:34px;padding:0 12px;background:#172015;color:#e6efdf;font-weight:600;letter-spacing:.015em;white-space:nowrap;transition:filter .15s}.topbar-portal::before,.topbar-portal::after{content:"";position:absolute;top:5px;bottom:5px;width:5px;border-block:1px solid #a8bd91}.topbar-portal::before{left:0;border-left:1px solid #a8bd91}.topbar-portal::after{right:0;border-right:1px solid #a8bd91}.topbar-portal svg{color:#a8bd91;flex-shrink:0}.topbar-contact .topbar-portal:hover{filter:brightness(1.16);text-decoration:none}
 .topbar-email{--topbar-email-accent:#f79e00;min-height:48px;padding-top:3px;border-bottom:3px solid var(--topbar-email-accent)}
 .topbar-email svg{flex-shrink:0;color:var(--topbar-email-accent)}
 @media(max-width:560px){.topbar-inner{padding:0 16px;gap:12px}.topbar-contact{gap:4px}}
