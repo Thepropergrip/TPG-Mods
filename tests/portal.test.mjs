@@ -247,9 +247,11 @@ async function helperFixture() {
 test('helper tickets are single-use, scoped to an authenticated tester, and never store plaintext tokens',async()=>{
  const f=await helperFixture();
  assert.equal((await f.call('/companion/jobs/'+f.job.id)).status,401);
- const redeemed=await f.call('/companion/agent/redeem','POST',{ticket:f.ticket});assert.equal(redeemed.status,200);
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:1,helperHash:'b'.repeat(64)})).status,409);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'GET',undefined,f.tester)).status,200);
+ const redeemed=await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)});assert.equal(redeemed.status,200);
  const agent=await redeemed.json();assert.equal(agent.mode,'kneeboard');
- assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket})).status,401);
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).status,401);
  const stored=await f.db.prepare('SELECT * FROM portal_companion_jobs WHERE id=?').bind(f.job.id).first();
  assert.equal(stored.ticket_hash,null);assert.ok(!JSON.stringify(stored).includes(agent.token));
  assert.equal((await f.call('/companion/agent/jobs/'+f.job.id)).status,401);
@@ -273,7 +275,7 @@ test('helper access stops immediately for removed assignments, suspension, chang
   if(mutation==='suspension')await f.db.prepare("UPDATE portal_accounts SET status='suspended' WHERE role='tester'").run();
   if(mutation==='release')await f.db.prepare("UPDATE portal_releases SET variant='Different' WHERE id='helper-release'").run();
   if(mutation==='expiry')await f.db.prepare("UPDATE portal_companion_jobs SET ticket_expires='2000-01-01T00:00:00Z'").run();
-  assert.ok([401,403,409].includes((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket})).status),mutation);
+  assert.ok([401,403,409].includes((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).status),mutation);
  }
 });
 test('helper reports reject absolute and escaping paths and unsupported states',()=>{
@@ -283,3 +285,4 @@ test('helper reports reject absolute and escaping paths and unsupported states',
  assert.throws(()=>cleanCompanionReport({stage:'analyzed',rows:[{path:'safe.lua',status:'execute',bytes:1}]}));
  assert.deepEqual(cleanCompanionReport({stage:'analyzed',rows:[{path:'bin/test.dll',status:'safety',bytes:12}]}).rows,[{path:'bin/test.dll',status:'safety',bytes:12}]);
 });
+

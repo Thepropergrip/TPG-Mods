@@ -58,11 +58,17 @@ export async function companionRoute(request,env,ctx,path,deps) {
   const data=await body(request);if(!TOKEN.test(data.ticket||''))reject(401,'Helper link expired');
   const ticketHash=await hash(data.ticket),job=await db.prepare('SELECT * FROM portal_companion_jobs WHERE ticket_hash=?').bind(ticketHash).first();
   const auth=await active(job);if(job.ticket_expires<=now)reject(401,'Helper link expired');
+  const helperHash=JSON.parse(auth.release.artifacts_json).updater?.sha256;
+  if(data.protocol!==2||data.helperHash!==helperHash){
+   const message='A newer Raider helper is required. Use First use: download helper, then open the new download.';
+   await db.prepare('UPDATE portal_companion_jobs SET report_json=?,updated_at=? WHERE id=?').bind(JSON.stringify({message}),now,job.id).run();
+   reject(409,message);
+  }
   const token=randomToken();
   const result=await db.prepare("UPDATE portal_companion_jobs SET ticket_hash=NULL,agent_hash=?,stage='analyzing',updated_at=? WHERE id=? AND ticket_hash=?").bind(await hash(token),now,job.id,ticketHash).run();
   if(!result.meta.changes)reject(401,'Helper link already used');
   await audit(db,context(request,auth.account,auth.session),'helper_connected','download',auth.account,null,{jobId:job.id,mode:job.mode}).run();
-  return response({id:job.id,token,mode:job.mode,version:auth.release.version,variant:auth.release.variant});
+  return response({id:job.id,token,mode:job.mode,version:auth.release.version,variant:auth.release.variant,helperHash});
  }
  const match=path.match(/^\/companion\/(agent\/jobs|jobs|setup)\/([a-f0-9-]+)(?:\/(file)\/([a-f0-9-]+))?$/);
  if(!match||!ID.test(match[2]))reject(404,'Not found');

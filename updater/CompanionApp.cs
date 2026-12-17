@@ -13,7 +13,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-public class HelperSession {public string id,token,mode,version,variant;}
+public class HelperSession {public string id,token,mode,version,variant,helperHash;}
 public class HelperCommand {public string command,stage;}
 public class HelperFile {public string url,sha256;public long size;}
 internal sealed class CompanionApp:Form {
@@ -75,7 +75,9 @@ internal sealed class CompanionApp:Form {
     }
   }
   async Task Run(){
-    session=await Api<HelperSession>("/companion/agent/redeem",new{ticket});
+    string ownHash=Engine.Hash(Application.ExecutablePath);
+    session=await Api<HelperSession>("/companion/agent/redeem",new{ticket,protocol=2,helperHash=ownHash});
+    if(session.helperHash!=ownHash)throw new Exception("Download the current Raider helper from the portal before continuing.");
     if(!Regex.IsMatch(session.id??"","^[a-f0-9-]{36}$")||!Regex.IsMatch(session.token??"","^[A-Za-z0-9_-]{43}$")||!new[]{"mod","kneeboard"}.Contains(session.mode))throw new Exception("Invalid task authorization.");
     job=CompanionWorker.JobPath(root,localId);Directory.CreateDirectory(job);Directory.CreateDirectory(Engine.Target(job,"packed"));
     var source=await Source("manifest");
