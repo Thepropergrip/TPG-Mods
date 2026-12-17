@@ -13,6 +13,8 @@ class CompanionIntegration {
   var path=Engine.Target(CompanionWorker.JobPath(root,local),"result.json");
   Need(File.Exists(path),"Worker did not produce a result. Exit "+code);
   var report=Engine.Json().Deserialize<CompanionReport>(File.ReadAllText(path));
+  File.WriteAllText(Path.Combine(Path.GetDirectoryName(root),mode+"-"+command+"-"+(success?"ok":"fail")+".json"),Engine.Json().Serialize(report));
+  if(command=="analyze"&&report.installedVersion=="0.49.15")File.WriteAllText(Path.Combine(Path.GetDirectoryName(root),"mod-needs.json"),Engine.Json().Serialize(report));
   Need(success?code==0:code!=0,"Unexpected worker result: "+report.message+" ("+code+")");return report;
  }
  static void Bytes(FileEntry f,string archive,string target){

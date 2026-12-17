@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 public class Comparison { public string path; public string status; public long bytes; }
-public class CompanionReport { public string stage; public string message; public string installedVersion; public string latestVersion; public bool ack; public List<Comparison> rows; }
+public class CompanionReport { public string stage; public string message; public string installedVersion; public string latestVersion; public bool toolClosed; public bool ack; public List<Comparison> rows; }
 internal static class CompanionWorker {
   internal const string Tools="_TPGUpdater";
   internal static bool Kneeboard(string path){return path.Split('/').Any(p=>p.Equals("KNEEBOARD",StringComparison.OrdinalIgnoreCase));}
@@ -34,7 +34,7 @@ internal static class CompanionWorker {
       report.rows.Add(new Comparison{path=f.path,status=state,bytes=f.compressedSize});
       done++;if(progress!=null&&(done%16==0||done==files.Length))progress(done,files.Length);
     }
-    report.message=mode=="mod"?"File check complete. Review the results, close DCS, then apply the update or repair.":"Filename check complete. Add keeps existing filenames; overwrite replaces current-release pages. Other pages are kept.";
+    report.message=CompanionOutcome.From(report,mode).Detail;
     return report;
   }
   internal static List<FileEntry> Selected(Manifest manifest,string mode,string command,CompanionReport scan){

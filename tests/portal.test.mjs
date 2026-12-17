@@ -269,6 +269,14 @@ test('helper tickets are single-use, scoped to an authenticated tester, and neve
  await f.call('/logout','POST',{},f.tester);
  assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'GET',undefined,undefined,headers)).status,401);
 });
+test('closing the Windows tool preserves the result and revokes its agent token',async()=>{
+ const f=await helperFixture(),agent=await (await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).json();
+ const headers={Authorization:'Bearer '+agent.token};
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'POST',{stage:'analyzed',toolClosed:true,ack:true,installedVersion:'0.49.16',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/page.png',status:'present',bytes:10}]},undefined,headers)).status,200);
+ const result=await (await f.call('/companion/jobs/'+f.job.id,'GET',undefined,f.tester)).json();assert.equal(result.report.toolClosed,true);assert.equal(result.offline,false);assert.equal(result.report.rows.length,1);
+ assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'GET',undefined,undefined,headers)).status,401);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'overwrite'},f.tester)).status,409);
+});
 test('helper access stops immediately for removed assignments, suspension, changed releases and expired tickets',async()=>{
  for(const mutation of ['assignment','suspension','release','expiry']){
   const f=await helperFixture();
@@ -295,4 +303,14 @@ test('waiting helper links renew during setup while old tickets stop working',as
  assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).status,401);
  assert.equal((await f.call('/companion/agent/redeem','POST',{ticket,protocol:2,helperHash:'a'.repeat(64)})).status,200);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{renewLink:true},f.tester)).status,409);
+});
+
+test('admin can add, edit and remove per-mod Priority Testing without changing limits',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ assert.equal((await f.call('/admin/priority','PUT',{priorityTitle:'No',priorityText:'No'},tester)).status,403);
+ const before=await (await f.call('/admin/settings','GET',undefined,admin)).json();
+ for(const title of ['First focus','Edited focus']){assert.equal((await f.call('/admin/priority','PUT',{priorityTitle:title,priorityText:'Test these changes.'},admin)).status,200);assert.equal((await (await f.call('/portal','GET',undefined,tester)).json()).priorityTitle,title);}
+ assert.equal((await f.call('/admin/priority','DELETE',undefined,admin)).status,200);
+ const portal=await (await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.priorityTitle,'');assert.equal(portal.priorityText,'');
+ const after=await (await f.call('/admin/settings','GET',undefined,admin)).json();assert.deepEqual(after.limits,before.limits);
 });

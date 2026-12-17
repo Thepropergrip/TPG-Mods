@@ -21,19 +21,41 @@ internal sealed class CompanionApp:Form {
   const string Origin="https://tpg-mods.pages.dev",Exe="TPG-Raider-Tools.exe";
   readonly Label status=new Label{AutoSize=true,MaximumSize=new Size(590,0),Text="Connecting to your portal task..."};
   readonly RaiderProgress progress=new RaiderProgress{Margin=new Padding(0,18,0,0)};
+  readonly Label hint=new Label{AutoSize=true,MaximumSize=new Size(610,0),Margin=new Padding(0,18,0,16),Text="Keep this window open until the check finishes."};
+  readonly Panel resultPanel=new Panel{Width=630,Height=180,Visible=false,Margin=new Padding(0,8,0,12)};
+  readonly Label resultIcon=new Label{Text="✓",Font=new Font("Segoe UI Symbol",38,FontStyle.Bold),Location=new Point(10,18),Size=new Size(70,80),TextAlign=ContentAlignment.TopCenter};
+  readonly Label resultTitle=new Label{AutoSize=true,MaximumSize=new Size(520,0),Location=new Point(90,18),Font=new Font("Segoe UI",19,FontStyle.Bold)};
+  readonly Label resultDetail=new Label{AutoSize=true,MaximumSize=new Size(520,0),Location=new Point(90,74)};
+  readonly Button closeButton=new Button{Text="Close",Width=135,Height=43,Enabled=false,BackColor=Color.FromArgb(67,81,59),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
+  bool working=true,closeRequested;
   readonly HttpClient http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
   readonly string root,ticket,localId=Guid.NewGuid().ToString("N");
   HelperSession session;Manifest manifest;CompanionReport report;bool applying,closing;string job;
+#if TPG_SANDBOX_TESTS
+  static bool layoutOnly;
+#endif
   CompanionApp(string root,string ticket,Action sessionEnded){
-    this.root=root;this.ticket=ticket;Text="TPG Raider Updater Tool";Size=new Size(660,340);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(247,246,242);
+    this.root=root;this.ticket=ticket;Text="TPG Raider Updater Tool";Size=new Size(720,480);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(247,246,242);
     var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(24)};
     panel.Controls.Add(new Label{Text="RAIDER / UPDATE AND KNEEBOARD TOOLS",AutoSize=true,Margin=new Padding(0,0,0,18),Font=new Font(Font,FontStyle.Bold)});panel.Controls.Add(status);
-    panel.Controls.Add(progress);panel.Controls.Add(new Label{Text="Keep this window and the portal open until the task finishes.\nUse the buttons in the portal to review results and install.",AutoSize=true,Margin=new Padding(0,18,0,0)});Controls.Add(panel);
+    var help=new Button{Text="Help · step by step",Width=180,Height=36,BackColor=Color.FromArgb(225,232,217),FlatStyle=FlatStyle.Flat,Margin=new Padding(0,0,0,16)};help.Click+=(s,e)=>{using(var guide=new CompanionHelp())guide.ShowDialog(this);};panel.Controls.Add(help);
+    resultPanel.Controls.Add(resultIcon);resultPanel.Controls.Add(resultTitle);resultPanel.Controls.Add(resultDetail);panel.Controls.Add(resultPanel);panel.Controls.Add(progress);panel.Controls.Add(hint);panel.Controls.Add(closeButton);closeButton.Click+=(s,e)=>Close();Controls.Add(panel);
     http.Timeout=TimeSpan.FromMinutes(5);http.DefaultRequestHeaders.Add("Origin",Origin);http.DefaultRequestHeaders.UserAgent.ParseAdd("TPG-Raider-Tools/2.0");
-    Shown+=async(s,e)=>{RaiderWindow.Front(this);Exception failure=null;try{await Run();}catch(Exception ex){failure=ex;}finally{sessionEnded();}if(failure!=null){Tell(failure.Message);progress.Visible=false;RaiderWindow.Front(this);if(session!=null)try{await Post(new CompanionReport{stage="failed",message=failure.Message,installedVersion=report==null?"Unknown":report.installedVersion,latestVersion=session.version,ack=true});}catch{}}};
-    FormClosing+=(s,e)=>{if(applying&&!closing){e.Cancel=true;Tell("Wait for the verified installation or recovery to finish before closing.");}};
+    Shown+=async(s,e)=>{
+#if TPG_SANDBOX_TESTS
+      if(layoutOnly)return;
+#endif
+      RaiderWindow.Front(this);Exception failure=null;try{await Run();}catch(Exception ex){failure=ex;}finally{sessionEnded();}if(failure!=null&&!closeRequested&&!IsDisposed){ShowReport(new CompanionReport{stage="failed",message=failure.Message},session==null?"mod":session.mode);RaiderWindow.Front(this);if(session!=null)try{await Post(new CompanionReport{stage="failed",message=failure.Message,installedVersion=report==null?"Unknown":report.installedVersion,latestVersion=session.version,ack=true});}catch{}}};
+    FormClosing+=async(s,e)=>{if(closing)return;e.Cancel=true;if(working||applying){hint.Text="Please wait until the current task finishes.";return;}if(closeRequested)return;closeRequested=true;closeButton.Enabled=false;await NotifyClosed();closing=true;Close();};
   }
-  void Tell(string text){status.Text=text;}
+  void Tell(string text){status.Visible=true;status.Text=text;}
+  void ShowReport(CompanionReport value,string mode){
+    var outcome=CompanionOutcome.From(value,mode);working=false;progress.Visible=false;status.Visible=false;resultPanel.Visible=true;resultPanel.BackColor=outcome.Success?Color.FromArgb(234,245,229):value.stage=="failed"?Color.FromArgb(255,237,232):Color.FromArgb(255,244,207);
+    resultIcon.Text=outcome.Success?"✓":"!";resultIcon.ForeColor=outcome.Success?Color.FromArgb(39,106,46):Color.FromArgb(143,88,12);resultTitle.ForeColor=resultIcon.ForeColor;resultTitle.Text=outcome.Title;resultDetail.Top=resultTitle.Bottom+12;resultDetail.Text=outcome.Detail+(value.installedVersion==null?"":"\n\nInstalled: "+value.installedVersion+"     Latest: "+value.latestVersion);resultPanel.Height=Math.Max(170,resultDetail.Bottom+18);
+    hint.Text=value.stage=="failed"?"Close this window, then start a new check in the portal.":outcome.Success?(mode=="kneeboard"?"You can close this window, or use the portal to replace existing kneeboard pages.":"Finished. You can close this window."):"Use the action at the top of the portal dialog to continue. Keep this window open while installing.";closeButton.Enabled=true;
+  }
+  async Task NotifyClosed(){if(session==null)return;try{var value=report??new CompanionReport{stage="failed",message="Tool closed before results were available."};value.toolClosed=true;value.ack=true;await Task.WhenAny(Post(value),Task.Delay(1500));}catch{}}
+
   string Agent {get{return "/companion/agent/jobs/"+session.id;}}
   async Task<T> Api<T>(string path,object data=null){
     using(var request=new HttpRequestMessage(data==null?HttpMethod.Get:HttpMethod.Post,Origin+"/testing/api"+path)){
@@ -51,7 +73,7 @@ internal sealed class CompanionApp:Form {
   async Task<HelperFile> Source(string kind){return await Api<HelperFile>(Agent,new{download=kind});}
   string WorkerExe {get{return Engine.Target(root,CompanionWorker.Tools+"/"+Exe);}}
   async Task<CompanionReport> Worker(string command){
-    Tell(command=="analyze"?"Preparing version and file comparison...":"Installing and verifying files. Please wait...");progress.Visible=true;progress.Value=-1;
+    working=true;closeButton.Enabled=false;resultPanel.Visible=false;Tell(command=="analyze"?"Preparing version and file comparison...":"Installing and verifying files. Please wait...");progress.Visible=true;progress.Value=-1;
     var progressFile=Engine.Target(job,"progress.json");if(File.Exists(progressFile))File.Delete(progressFile);
     var work=Task.Run(()=>RaiderSandbox.Run(root,WorkerExe,new[]{"--worker",localId,session.mode,command}));
     while(!work.IsCompleted){
@@ -102,14 +124,14 @@ internal sealed class CompanionApp:Form {
     var manifestPath=Engine.Target(job,"manifest.json");if(Engine.Hash(manifestPath)!=source.sha256)throw new Exception("Release metadata checksum failed.");
     manifest=Engine.Verify(File.ReadAllText(manifestPath));
     if(manifest.version!=session.version||!String.Equals(manifest.variant??"Standard",session.variant,StringComparison.Ordinal))throw new Exception("Release version or variant does not match this task.");
-    report=await Worker("analyze");await Post(report);Tell(report.message);progress.Visible=false;
+    report=await Worker("analyze");await Post(report);ShowReport(report,session.mode);
     var end=DateTime.UtcNow.AddMinutes(40);
     while(!IsDisposed&&DateTime.UtcNow<end){
-      await Task.Delay(3000);if(IsDisposed)return;
+      await Task.Delay(3000);if(IsDisposed||closeRequested)return;
       var next=await Api<HelperCommand>(Agent);var command=next.command;if(String.IsNullOrEmpty(command))continue;
-      if(command=="close"){closing=true;Close();return;}
+      if(command=="close"){await NotifyClosed();closing=true;Close();return;}
       if(!new[]{"apply","add","overwrite"}.Contains(command))throw new Exception("Unsupported portal action.");
-      applying=true;Exception failure=null;
+      applying=true;working=true;closeButton.Enabled=false;resultPanel.Visible=false;Exception failure=null;
       try{
         Engine.DcsClosed();
         {
@@ -125,9 +147,9 @@ internal sealed class CompanionApp:Form {
           }
         }
         Engine.DcsClosed();await Post(new CompanionReport{stage="installing",message="Installing and verifying files...",installedVersion=report.installedVersion,latestVersion=manifest.version});
-        report=await Worker(command);report.ack=true;await Post(report);Tell(report.message);progress.Visible=false;RaiderWindow.Front(this);
-      }catch(Exception ex){failure=ex;Tell(ex.Message);progress.Visible=false;RaiderWindow.Front(this);report.stage="failed";report.message=ex.Message;report.ack=true;}
-      finally{applying=false;}
+        report=await Worker(command);report.ack=true;await Post(report);ShowReport(report,session.mode);RaiderWindow.Front(this);
+      }catch(Exception ex){failure=ex;Tell(ex.Message);progress.Visible=false;RaiderWindow.Front(this);report.stage="failed";report.message=ex.Message;report.ack=true;ShowReport(report,session.mode);}
+      finally{applying=false;working=false;closeButton.Enabled=true;}
       if(failure!=null)await Post(report);
     }
     Tell("This helper session has ended. Open the tool from the portal for another check.");
@@ -178,6 +200,16 @@ internal sealed class CompanionApp:Form {
 #endif
       if(RaiderSandbox.IsContained())throw new Exception("Invalid worker action.");
       ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+#if TPG_SANDBOX_TESTS
+      // Offline rendering of the real product form for layout checks. No setup,
+      // task authorization, file worker, protocol registration or network calls.
+      if(args.Length==4&&args[0]=="--render-result"){
+        using(var example=new CompanionApp("","",()=>{})){
+          layoutOnly=true;example.ShowInTaskbar=false;example.Opacity=0;example.Show();Application.DoEvents();example.ShowReport(Engine.Json().Deserialize<CompanionReport>(File.ReadAllText(args[1])),args[2]);example.PerformLayout();
+          using(var bitmap=new Bitmap(example.Width,example.Height)){example.DrawToBitmap(bitmap,new Rectangle(Point.Empty,example.Size));bitmap.Save(args[3],System.Drawing.Imaging.ImageFormat.Png);}
+        }return 0;
+      }
+#endif
       if(CompanionUninstall.Link(args)){CompanionUninstall.Run();return 0;}
       var ticket=Ticket(args);
       var root=FindRoot();if(!File.Exists(Engine.Target(root,"entry.lua")))throw new Exception("Raider was not found. Install the full mod first.");

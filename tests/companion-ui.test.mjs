@@ -50,3 +50,12 @@ test('an expired response from an old check cannot overwrite the new comparison 
   assert.ok(f.node('[data-helper-files]').innerHTML.includes('new.lua'));assert.equal(f.commands[0].disabled,false);
  }finally{f.restore();}
 });
+
+test('current result is prominent, repair action hidden, details collapsed and Help available',async()=>{
+ const f=fixture('mod');try{await tick();f.report={stage:'analyzed',report:{rows:[{path:'entry.lua',status:'matching',bytes:10}],installedVersion:'0.49.16',latestVersion:'0.49.16'}};await f.poll();
+ assert.equal(f.node('[data-helper-icon]').textContent,'✓');assert.equal(f.node('[data-helper-title]').textContent,'Your Raider files are up to date');assert.equal(f.commands[0].hidden,true);assert.equal(f.node('[data-helper-comparison]').open,false);assert.ok(!f.container.innerHTML.includes('Find a file'));
+ f.node('[data-helper-help-panel]').hidden=true;f.node('[data-helper-help]').onclick();assert.equal(f.node('[data-helper-help-panel]').hidden,false);
+ f.report={stage:'analyzed',report:{rows:[{path:'entry.lua',status:'changed',bytes:10}],installedVersion:'0.49.16',latestVersion:'0.49.16'}};await f.poll();assert.equal(f.commands[0].hidden,false);assert.equal(f.commands[0].disabled,false);assert.equal(f.node('[data-helper-title]').textContent,'Update or repair needed');
+ f.report={stage:'complete',offline:true,report:{toolClosed:true,rows:[{path:'entry.lua',status:'matching',bytes:0}],installedVersion:'0.49.16',latestVersion:'0.49.16'}};await f.poll();assert.equal(f.node('[data-helper-title]').textContent,'Raider update complete');assert.equal(f.node('[data-helper-status]').hidden,true);
+ }finally{f.restore();}
+});

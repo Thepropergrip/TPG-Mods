@@ -492,6 +492,17 @@ export async function handlePortal(request, env) {
     if (path === "/admin/accounts" && request.method === "POST") return await manageAccount(request, env, ctx);
     if (/^\/admin\/accounts\/[a-f0-9-]+$/.test(path) && request.method === "PUT") return await manageAccount(request, env, ctx, path.split("/").pop());
     if (path === "/admin/history" && request.method === "GET") return await history(url, db);
+    if(path==='/admin/priority'&&['PUT','DELETE'].includes(request.method)){
+      const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider');
+      const current={priorityTitle:mod.priority_title,priorityText:mod.priority_text};
+      const data=request.method==='DELETE'?{priorityTitle:'',priorityText:''}:await body(request);
+      if(typeof data.priorityTitle!=='string'||data.priorityTitle.length>160||typeof data.priorityText!=='string'||data.priorityText.length>6000)reject(400,'Invalid Priority Testing content');
+      const next={priorityTitle:data.priorityTitle.trim(),priorityText:data.priorityText.trim()};
+      if(request.method!=='DELETE'&&!next.priorityTitle&&!next.priorityText)reject(400,'Add a testing focus or instructions');
+      const action=request.method==='DELETE'?'priority_deleted':current.priorityTitle||current.priorityText?'priority_updated':'priority_created';
+      await db.batch([db.prepare('UPDATE portal_mods SET priority_title=?,priority_text=? WHERE id=?').bind(next.priorityTitle,next.priorityText,mod.id),audit(db,ctx,action,'settings',ctx.account,{modId:mod.id,...current},{modId:mod.id,...next})]);
+      return response(next);
+    }
     if (path === "/admin/settings" && request.method === "GET") return response(await settings(db, await requireMod(db, ctx.account, url.searchParams.get("mod") || "raider")));
     if (path === "/admin/settings" && request.method === "PUT") {
       const data = await body(request);
@@ -499,6 +510,7 @@ export async function handlePortal(request, env) {
       const current = await settings(db, mod);
       const limits = { full: limit(data.limits?.full), update: limit(data.limits?.update), ipFull: limit(data.limits?.ipFull), ipUpdate: limit(data.limits?.ipUpdate), period: data.limits?.period };
       if (!["release", "daily", "total"].includes(limits.period)) reject(400, "Invalid counting period");
+      data.priorityTitle ??= current.priorityTitle;data.priorityText ??= current.priorityText;
       if (typeof data.priorityTitle !== "string" || data.priorityTitle.length > 160 || typeof data.priorityText !== "string" || data.priorityText.length > 6000) reject(400, "Invalid Priority Testing content");
       const next = { limits, priorityTitle: data.priorityTitle, priorityText: data.priorityText };
       await db.batch([db.prepare("UPDATE portal_settings SET limits_json=? WHERE id=1").bind(JSON.stringify(limits)),

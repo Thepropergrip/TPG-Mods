@@ -2,9 +2,9 @@ import { mountCompanion } from './companion.js';
 import { verifyManifest } from './updater-engine.js';
 import { selectedZip,browserDownload } from './zip-download.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function mountKneeboards(container,{api,modId,modName,releases=[]}){
+export function mountKneeboards(container,{api,modId,modName,releases=[],onClose=()=>{}}){
  container.innerHTML='<div data-kb-helper></div><section class="process-panel regular-downloads"><p class="process-label">Regular downloads</p><h3>Download kneeboards for manual use</h3><p>These options save files through your browser. They do not change your Raider installation.</p><section><h4>Complete kneeboard folder</h4><p>The latest complete folder as a ZIP.</p><button class="btn" data-kb-full>Download whole folder (.zip)</button></section><section><h4>Choose individual pages</h4><p>Select the pages you want to download.</p><div data-kb-options></div><button class="btn" data-kb-selected disabled>Download selected files</button></section><p data-kb-status class="small" role="status">Loading available pages...</p></section>';
- const helper=mountCompanion(container.querySelector('[data-kb-helper]'),{api,modId,mode:'kneeboard',releases});let manifest,grant,downloading=false;
+ const helper=mountCompanion(container.querySelector('[data-kb-helper]'),{api,modId,mode:'kneeboard',releases,onClose});let manifest,grant,downloading=false;
  const state={get busy(){return helper.busy||downloading;},dispose(){helper.dispose();}};
  const $=s=>container.querySelector(s),tell=t=>{$('[data-kb-status]').textContent=t;};
  $('[data-kb-full]').onclick=async()=>{try{const result=await api('/downloads/request',{method:'POST',body:{kind:'kneeboard',modId}});window.location.assign(result.url);}catch{tell('Download Failed');}};
