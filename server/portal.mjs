@@ -1,4 +1,5 @@
 import {portalHelper} from './helper-files.mjs';
+import {availableArtifacts} from './helper-security.mjs';
 import { companionRoute } from './companion.mjs';
 const ROOT = "/testing/api";
 const COOKIE = "__Host-tpg_session";
@@ -14,8 +15,8 @@ const safeAccount = row => row && ({
 const publicRelease = row => ({
   id: row.id, version: row.version, variant: row.variant,
   notes: JSON.parse(row.notes_json), publishedAt: row.published_at,
-  files: Object.fromEntries(Object.entries(JSON.parse(row.artifacts_json)).map(([kind, file]) => [kind, { size: file.size, sha256: file.sha256 }])),
-  available: Object.fromEntries(Object.keys(JSON.parse(row.artifacts_json)).map(kind => [kind, true]))
+  files: Object.fromEntries(Object.entries(availableArtifacts(row.artifacts_json)).map(([kind, file]) => [kind, { size: file.size, sha256: file.sha256 }])),
+  available: Object.fromEntries(Object.keys(availableArtifacts(row.artifacts_json)).map(kind => [kind, true]))
 });
 const jsonHeaders = {
   "Content-Type": "application/json; charset=utf-8",

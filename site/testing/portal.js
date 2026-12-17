@@ -72,7 +72,10 @@ async function loadPortal() {
   $("#notes-empty").hidden = !!latest?.notes.length;
   $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
   $("#open-kneeboards").disabled = !latest?.available.kneeboard || !latest?.available.manifest;
-  $("#open-updater").disabled = !latest?.available.manifest || !latest?.available.update;
+  const helperAvailable = !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
+  $("#open-updater").disabled = !helperAvailable;
+  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.";
+  $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
   $("#priority-section").hidden=!(portal.priorityTitle?.trim()||portal.priorityText?.trim());
   $("#priority-title").textContent = portal.priorityTitle;
   $("#priority-text").textContent = portal.priorityText || "Priority testing instructions have not been posted yet.";
@@ -255,7 +258,7 @@ $("#open-updater").onclick = async () => {
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {
   dialog("Kneeboard tools · " + portal.mod.name, '<div id="kneeboard-tools"></div>');
-  updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases,onClose:close });
+  updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases,helperAvailable:!!(portal.releases[0]?.available.update && portal.releases[0]?.available.updater),onClose:close });
 };
 $("#mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
 $("#new-mod").onclick = () => editMod();

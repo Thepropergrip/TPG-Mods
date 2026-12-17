@@ -80,9 +80,11 @@ input,textarea,select{color:var(--ink);background:var(--panel);border:1px solid 
 summary{cursor:pointer;min-height:36px;padding:6px 0}
 .footer{padding:22px 0 0;margin-top:28px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:13px}
 .footer button{background:transparent;border:0;color:var(--muted);padding:0;font-size:13px;text-decoration:underline;min-height:32px}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(700px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:28px;box-shadow:0 25px 100px #0005;overflow:auto}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(700px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:0;box-shadow:0 25px 100px #0005;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+#modal-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 28px 28px}
 dialog::backdrop{background:#111a19aa;backdrop-filter:blur(3px)}
-.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:18px}
+.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-shrink:0;padding:22px 28px 18px;border-bottom:1px solid var(--line);margin-bottom:18px}
 .modal-head h2{font-size:25px}
 .close{background:var(--soft);border:1px solid var(--line);width:38px;height:38px;flex-shrink:0;border-radius:50%;color:var(--ink);font-size:22px}
 .field{display:grid;gap:7px;margin-bottom:16px;min-width:0}
@@ -166,7 +168,7 @@ dialog::backdrop{background:#111a19aa;backdrop-filter:blur(3px)}
  .actions{gap:8px}.actions .btn{flex:1;padding-inline:10px}
  .resource{padding:13px;min-height:82px}
  .test-prompt{padding:18px}
- dialog{padding:22px 19px}
+ #modal-body{padding:0 19px 22px}.modal-head{padding:16px 19px}
  .modal-head h2{font-size:23px}
  .split{grid-template-columns:1fr;gap:0}
  .form-actions .btn{flex:1}
@@ -192,7 +194,7 @@ dialog::backdrop{background:#111a19aa;backdrop-filter:blur(3px)}
 .help-photo-step{position:absolute;top:10px;left:10px;display:grid;place-items:center;background:#43513b;color:white;border:2px solid #fff1c9;border-radius:50%;width:32px;height:32px;font-size:18px;font-weight:800;box-shadow:0 2px 6px #0003}
 .help-target-windows-more-info{left:13.1%;top:30.1%;width:13.5%;height:4.8%}.help-target-windows-run-anyway{left:51.7%;top:85.4%;width:17.5%;height:7.5%}.help-target-choose-dcs-profile{left:54.7%;top:85.9%;width:16.5%;height:4.9%}.help-target-finished-result{left:4.4%;top:80.4%;width:19.6%;height:10.4%}
 .help-target-testing-portal{left:44%;top:10%;width:32%;height:75%}.help-target-portal-sign-in{left:32.3%;top:50.3%;width:32.7%;height:7.3%}.help-target-login-button{left:32.3%;top:58.9%;width:32.7%;height:7%}
-.help-jumps{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;background:#f4f6ef;border-bottom:1px solid var(--line)}.help-steps>li{scroll-margin-top:190px}.help-jumps .textbtn{font-size:13px;padding:7px 10px}#login-help{margin-top:18px}#priority-form{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.help-toolbar{position:sticky;top:0;z-index:5;background:#f4f6ef;padding:10px 0 0}.help-toolbar-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.help-toolbar .close{width:44px;height:44px}.help-jumps{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;background:#f4f6ef;border-bottom:1px solid var(--line)}.help-steps>li{scroll-margin-top:235px}.help-jumps .textbtn{font-size:13px;padding:7px 10px}#login-help{margin-top:18px}#priority-form{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
 
 .note-summary{margin:0;line-height:1.65}.note-details{margin:6px 0 0}.note-details>summary{display:list-item;cursor:pointer;font-size:13px;font-weight:600;color:var(--olive);padding:4px 0;width:fit-content}.note-details>summary:focus-visible{outline:2px solid var(--amber);outline-offset:3px}.note-details>p{margin:10px 0 0;line-height:1.65;white-space:pre-wrap;color:var(--muted)}.release-note-editor{margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:8px}.notes-editor-title{margin:24px 0 12px}#add-release-note{margin-bottom:24px}
 

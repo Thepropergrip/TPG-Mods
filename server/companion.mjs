@@ -1,3 +1,4 @@
+import {helperWithheld} from './helper-security.mjs';
 const ID=/^[a-f0-9-]{36}$/;
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const PATH=/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*[\\:\x00-\x1f])[A-Za-z0-9 _().+@!,'\[\]{}%&=;#~^$`|-]+(?:\/[A-Za-z0-9 _().+@!,'\[\]{}%&=;#~^$`|-]+)*$/;
@@ -27,6 +28,7 @@ export async function companionRoute(request,env,ctx,path,deps) {
   await requireMod(db,account,job.mod_id);
   const release=await db.prepare("SELECT * FROM portal_releases WHERE mod_id=? AND status='published' ORDER BY published_at DESC LIMIT 1").bind(job.mod_id).first();
   if(!release||stamp(release)!==job.release_stamp)reject(409,'The release changed. Open the tool again.');
+  if(helperWithheld(JSON.parse(release.artifacts_json).updater?.sha256))reject(409,'Automatic updates are temporarily unavailable');
   return {account,session,release};
  }
  async function grant(job,auth,kind) {
@@ -46,6 +48,7 @@ export async function companionRoute(request,env,ctx,path,deps) {
   const release=await db.prepare("SELECT * FROM portal_releases WHERE mod_id=? AND status='published' ORDER BY published_at DESC LIMIT 1").bind(data.modId).first();
   const files=release?JSON.parse(release.artifacts_json):{};
   if(!files.manifest||!files.updater||!files.update)reject(409,'The helper is not available for this release yet');
+  if(helperWithheld(files.updater.sha256))reject(409,'Automatic updates are temporarily unavailable');
   const ticket=randomToken(),id=crypto.randomUUID();
   // Only one active helper job per tester session, so an abandoned page cannot later install.
   await db.batch([db.prepare('DELETE FROM portal_companion_jobs WHERE expires_at<?').bind(now),

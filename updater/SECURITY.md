@@ -34,3 +34,7 @@ CompanionIntegration.cs starts with shared-file setup, verified production EXE c
 
 
 Completion UI: the worker reports current/repair-needed/failed outcomes accurately. Native and portal views show prominent success/attention results. Native Close waits for file operations, reports toolClosed on an idle terminal result, and ends the session; the server preserves the comparison, clears the agent verifier and rejects later actions until a fresh check. Help uses embedded static screenshots and fixed instructions only, with no external URLs or filesystem operations. Portal screenshots use CSS classes under the existing CSP. Priority Testing has separate administrator-only per-mod PUT/DELETE actions with CSRF and before/after audit records; deleting clears content and hides the tester section.
+
+## Withdrawn helper — December 17, 2026
+
+SHA-256 `2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8` is withheld after browser/Defender Trojan:Win32/Wacatac.B!ml detections. Earlier local scan and HTTP-integrity checks did not establish clearance. Production artifact references were removed; source also blocks this exact hash in metadata, new/existing jobs and binary delivery, even if old references are accidentally restored. The sample is retained privately for owner-approved Microsoft review. No exclusions, warning bypass, or antivirus changes. Do not run release:prepare while .local/helper-security-hold.json is active. Native Help source changes in this commit are not a published replacement binary.

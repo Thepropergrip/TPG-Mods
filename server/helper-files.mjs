@@ -1,6 +1,8 @@
+import {helperWithheld} from './helper-security.mjs';
 // The small updater is private database content, never a public site asset.
 // The caller must complete the normal session/assignment/download-grant checks.
 export async function portalHelper(db,file,range){
+ if(helperWithheld(file.sha256))throw Error('Updater withheld: unresolved Windows Defender malware detection');
  const meta=await db.prepare('SELECT * FROM portal_helper_files WHERE sha256=?').bind(file.sha256).first();
  if(!meta)return null;
  if(meta.size!==file.size||meta.size<1||meta.size>1048576||meta.parts<1||meta.parts>32)throw Error('Private updater metadata does not match the release');
