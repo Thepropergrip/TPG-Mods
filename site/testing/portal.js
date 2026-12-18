@@ -72,7 +72,7 @@ async function loadPortal() {
   $(".gallery-card").hidden = modId !== "raider";
   $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
   $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
-  $("#open-kneeboards span").textContent = altay ? "Download AKKOR scripts · automatic tool coming later" : "Compare, add, replace or download pages";
+  $("#open-kneeboards span").textContent = altay ? "Download AKKOR scripts - automatic tool coming later" : "Compare, add, replace or download pages";
   const latest = portal.releases[0];
   $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
   $("#release-status").textContent = latest ? "Latest release Â· " + latest.version + releaseDate(latest.publishedAt) : "Release pending";
@@ -289,7 +289,7 @@ $("#open-updater").onclick = async () => {
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {
   if(modId === 'altay'){
-    dialog('AKKOR script updates · '+portal.mod.name,'<section class="process-panel"><p class="process-label">Script update</p><h3>Update AKKOR without downloading the full tank</h3><p>Requires the matching full TPG Altay Tank release already installed. Close DCS before installing.</p><p>This ZIP includes the active hook, its bundled spare and all four AKKOR runtime modules. It preserves the tank model, textures and liveries.</p><button class="btn primary" data-download="update">Download AKKOR scripts (.zip)</button><p>For OVGME, use your active Saved Games DCS profile as the configuration root, then import and enable the ZIP. For manual installation, merge its Mods and Scripts folders into that profile. Restart DCS afterward.</p><p class="notice">Automatic AKKOR checks and updates are coming later.</p></section>');
+    dialog('AKKOR script updates - '+portal.mod.name,'<section class="process-panel"><p class="process-label">Script update</p><h3>Update AKKOR without downloading the full tank</h3><p>Requires the matching full TPG Altay Tank release already installed. Close DCS before installing.</p><p>This ZIP includes the active hook, its bundled spare and all four AKKOR runtime modules. It preserves the tank model, textures and liveries.</p><button class="btn primary" data-download="update">Download AKKOR scripts (.zip)</button><p>For OVGME, use your active Saved Games DCS profile as the configuration root, then import and enable the ZIP. For manual installation, merge its Mods and Scripts folders into that profile. Restart DCS afterward.</p><p class="notice">Automatic AKKOR checks and updates are coming later.</p></section>');
     return;
   }
   dialog("Kneeboard tools Â· " + portal.mod.name, '<div id="kneeboard-tools"></div>');
