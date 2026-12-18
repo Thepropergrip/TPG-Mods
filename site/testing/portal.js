@@ -70,6 +70,7 @@ async function loadPortal() {
   $("#mod-art").src = altay ? "/testing/assets/altay-woodland.png" : "/testing/assets/raider.png";
   $("#mod-art").alt = altay ? "TPG Altay Tank in Turkish Woodland camouflage" : "TPG Raider Drone side profile";
   $(".gallery-card").hidden = modId !== "raider";
+  $("#download-akkor").hidden = !altay;
   $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
   $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
   $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : "Compare, add, replace or download pages";
