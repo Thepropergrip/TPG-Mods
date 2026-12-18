@@ -529,3 +529,11 @@ test('Completed naming migration and assignment edits preserve recorded completi
  const final=await(await f.call('/admin/issues/'+i.id,'GET',undefined,admin)).json();assert.equal(final.item.assignee,'TPG');assert.equal(final.item.completed_at,completed);
  const summary=await(await f.call('/admin/issues','GET',undefined,admin)).json();assert.equal(summary.summary.completed,1);assert(!summary.statuses.includes('Done'));
 });
+test('overview counters stay scoped to mods and collection when results are narrowed to zero',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN);await f.db.prepare("INSERT INTO portal_mods(id,name) VALUES('altay','Altay')").run();
+ for(const extra of [{title:'Completed Raider',status:'Completed'},{title:'Completed Altay',mod_id:'altay',status:'Completed'}])await f.call('/admin/issues','POST',issueData(extra),admin);
+ const get=async q=>(await(await f.call('/admin/issues'+q,'GET',undefined,admin)).json());
+ for(const q of ['?status=active','?status=Roadmap','?severity=Critical','?q=nonexistent','?dates=overdue']){const r=await get(q);assert.equal(r.total,0);assert.equal(r.summary.total,2);assert.equal(r.summary.completed,2);assert.equal(r.summary.active,0);}
+ const raider=await get('?mod=raider&status=active');assert.equal(raider.total,0);assert.equal(raider.summary.total,1);assert.equal(raider.summary.completed,1);
+ const trash=await get('?trash=1');assert.equal(trash.summary.total,0);
+});
