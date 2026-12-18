@@ -344,3 +344,13 @@ test('Microsoft-cleared helper is available for new scoped jobs after owner-auth
  const portal=await(await f.call('/portal?mod=raider','GET',undefined,f.tester)).json();
  assert.equal(portal.releases[0].available.updater,true);assert.equal(portal.releases[0].available.update,true);assert.equal(portal.releases[0].available.kneeboard,true);
 });
+
+
+test('an older helper check conflicts without falsely expiring the authenticated portal login',async()=>{
+ const f=await helperFixture();
+ const next=await f.call('/companion/jobs','POST',{modId:'raider',mode:'mod'},f.tester);assert.equal(next.status,200);
+ assert.equal((await f.call('/companion/jobs/'+f.job.id,'GET',undefined,f.tester)).status,409);
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:'a'.repeat(64)})).status,401);
+ assert.equal((await f.call('/me','GET',undefined,f.tester)).status,200);
+ const job=await next.json();assert.equal((await f.call('/companion/jobs/'+job.id,'GET',undefined,f.tester)).status,200);
+});

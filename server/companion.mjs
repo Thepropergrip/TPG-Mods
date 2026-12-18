@@ -21,10 +21,13 @@ export async function companionRoute(request,env,ctx,path,deps) {
  const hash=value=>keyedHash(env.PORTAL_PEPPER,'companion:'+value);
  const stamp=r=>JSON.stringify([r.id,r.version,r.variant,r.artifacts_json]);
  async function active(job) {
-  if(!job||job.expires_at<=now)reject(401,'Helper session expired. Open the tool from the portal again.');
+  // An authenticated browser can have an old helper job without losing its
+  // portal login (for example, another tab started a newer check).
+  const endedStatus=ctx?409:401;
+  if(!job||job.expires_at<=now)reject(endedStatus,'Helper session expired. Open the tool from the portal again.');
   const account=await db.prepare('SELECT * FROM portal_accounts WHERE id=?').bind(job.account_id).first();
   const session=await db.prepare('SELECT * FROM portal_sessions WHERE hash=?').bind(job.session_hash).first();
-  if(!account||account.status!=='active'||account.auth_version!==job.auth_version||!session||session.expires_at<=now)reject(401,'Helper session ended');
+  if(!account||account.status!=='active'||account.auth_version!==job.auth_version||!session||session.expires_at<=now)reject(endedStatus,'Helper session ended');
   await requireMod(db,account,job.mod_id);
   const release=await db.prepare("SELECT * FROM portal_releases WHERE mod_id=? AND status='published' ORDER BY published_at DESC LIMIT 1").bind(job.mod_id).first();
   if(!release||stamp(release)!==job.release_stamp)reject(409,'The release changed. Open the tool again.');
