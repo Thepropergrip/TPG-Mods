@@ -79,7 +79,7 @@ async function loadPortal() {
   if(artwork){$("#mod-art").src=artwork.src;$("#mod-art").alt=artwork.alt;}
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
-  $("#altay-help").hidden = !altay;
+  $("#portal-help").hidden = !["raider","altay"].includes(modId);
   $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
   $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
   $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : "Compare, add, replace or download pages";
@@ -190,7 +190,7 @@ function editMod(id) {
 }
 async function loadLoginLimits() {
   const result = await api('/admin/login-limits?ip=' + encodeURIComponent($('#login-limit-ip').value));
-  $('#login-limit-list').innerHTML = result.records.map(row => '<article class="login-guard-row"><div><strong>' + text(row.ip) + '</strong><p class="small">Hourly failures · ' + row.hourFailures + '/5 · Daily failures · ' + row.dayFailures + '/12</p><p class="small">Last activity · ' + eastern(row.updatedAt) + '</p></div><div class="row"><button class="btn" data-login-reset="hour" data-ip="' + text(row.ip) + '">Reset hourly</button><button class="btn" data-login-reset="all" data-ip="' + text(row.ip) + '">Reset both limits</button></div></article>').join('') || '<p class="small">No matching login records.</p>';
+  $('#login-limit-list').innerHTML = result.records.map(row => '<article class="login-guard-row"><div><strong>' + text(row.ip) + '</strong><p class="login-guard-user">'+text(row.users?.length?(row.users.length===1?'User: ':'Known users: ')+row.users.join(', '):'User Unknown')+'</p><p class="small">Hourly failures · ' + row.hourFailures + '/5 · Daily failures · ' + row.dayFailures + '/12</p><p class="small">Last activity · ' + eastern(row.updatedAt) + '</p></div><div class="row"><button class="btn" data-login-reset="hour" data-ip="' + text(row.ip) + '">Reset hourly</button><button class="btn" data-login-reset="all" data-ip="' + text(row.ip) + '">Reset both limits</button></div></article>').join('') || '<p class="small">No matching login records.</p>';
 }
 $('#login-limit-search').onsubmit = async event => { event.preventDefault();try { await loadLoginLimits(); } catch(error) { message(error.message,true); } };
 function renderTesters() {
@@ -379,7 +379,7 @@ $("#connect-drive").onclick = async () => {
   try { window.location.assign((await api("/drive/start", { method: "POST", body: {} })).url); }
   catch (error) { message(error.message, true); }
 };
-$("#altay-help").onclick=()=>{dialog("Help - Altay and AKKOR",altayHelp());wireHelpTopics($("#modal-body"),close);};
+$("#portal-help").onclick=()=>{const altay=modId==='altay';dialog(altay?"Help · Altay and AKKOR":"Help · Raider Updater",altay?altayHelp():companionHelp());wireHelpTopics($("#modal-body"),close);$("#modal").scrollTop=0;};
 $('#login-help').onclick=()=>{dialog('Help · Raider Updater',companionHelp());wireHelpTopics($('#modal-body'),close);showHelpTopic($('#modal-body'),'sign-in');};
 $(".close").onclick = close;
 document.addEventListener("click", event => {

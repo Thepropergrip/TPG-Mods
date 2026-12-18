@@ -537,3 +537,12 @@ test('overview counters stay scoped to mods and collection when results are narr
  const raider=await get('?mod=raider&status=active');assert.equal(raider.total,0);assert.equal(raider.summary.total,1);assert.equal(raider.summary.completed,1);
  const trash=await get('?trash=1');assert.equal(trash.summary.total,0);
 });
+test('login protection names known successful users, handles shared IPs and leaves unknown attempts unidentified',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN);await f.signIn(TESTER);
+ const rows=await(await f.call('/admin/login-limits','GET',undefined,admin)).json();assert.deepEqual(rows.records.find(r=>r.ip==='198.51.100.10').users,['Tester','TPG']);
+ await f.call('/login','POST',{code:'WrongAccessCode000'},undefined,{'CF-Connecting-IP':'203.0.113.22'});
+ const unknown=await(await f.call('/admin/login-limits?ip=203.0.113.22','GET',undefined,admin)).json();assert.deepEqual(unknown.records[0].users,[]);
+ await f.db.prepare("UPDATE portal_accounts SET name='Jim' WHERE role='tester'").run();
+ const renamed=await(await f.call('/admin/login-limits?ip=198.51.100.10','GET',undefined,admin)).json();assert.deepEqual(renamed.records[0].users,['Jim','TPG']);
+ const tester=await f.signIn(TESTER);assert.equal((await f.call('/admin/login-limits','GET',undefined,tester)).status,403);
+});

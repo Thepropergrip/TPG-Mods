@@ -442,8 +442,8 @@ export async function handlePortal(request, env) {
     if(path.startsWith('/admin/issues'))return await issueRoute(request,env,ctx,path,{response,reject,body});
     if (path === "/admin/login-limits" && request.method === "GET") {
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      const result = await db.prepare("SELECT * FROM portal_login_guards WHERE instr(ip,?)>0 ORDER BY updated_at DESC LIMIT 100").bind((url.searchParams.get("ip") || "").slice(0, 60)).all();
-      return response({ records: result.results.map(row => ({ ip: row.ip, hourFailures: row.hour_expires > ctx.at ? row.hour_failures : 0, dayFailures: row.day === day ? row.day_failures : 0, hourResetsAt: row.hour_expires, day: row.day, updatedAt: row.updated_at })) });
+      const result = await db.prepare("WITH known AS (SELECT h.ip,json_group_array(DISTINCT COALESCE(a.name,h.actor_name)) users FROM portal_audit h LEFT JOIN portal_accounts a ON a.id=h.actor_id WHERE h.action='login_succeeded' AND h.actor_id IS NOT NULL GROUP BY h.ip) SELECT g.*,COALESCE(known.users,'[]') known_users FROM portal_login_guards g LEFT JOIN known ON known.ip=g.ip WHERE instr(g.ip,?)>0 ORDER BY g.updated_at DESC LIMIT 100").bind((url.searchParams.get("ip") || "").slice(0, 60)).all();
+      return response({ records: result.results.map(row => ({ ip: row.ip, users:JSON.parse(row.known_users||'[]').filter(Boolean).sort((a,b)=>a.localeCompare(b)), hourFailures: row.hour_expires > ctx.at ? row.hour_failures : 0, dayFailures: row.day === day ? row.day_failures : 0, hourResetsAt: row.hour_expires, day: row.day, updatedAt: row.updated_at })) });
     }
     if (path === "/admin/login-limits/reset" && request.method === "POST") {
       const data = await body(request);
