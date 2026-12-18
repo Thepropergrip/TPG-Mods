@@ -15,3 +15,10 @@ test('older entries get one sentence without breaking decimal version numbers',(
  assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));assert.ok(html.includes('&lt;iframe&gt;'));
  assert.ok(noteEditorHTML({title:'"',summary:'<b>',text:'</textarea><script>'}).includes('&lt;/textarea&gt;'));
 });
+
+test('an administrator summary is displayed and reopened exactly after its first sentence',()=>{
+ const note={title:'User Guide Updates',summary:'Updated the guide. -J',text:'Full explanation stays in details.'};
+ assert.equal(noteSummary(note),note.summary);
+ assert.ok(notesHTML([note]).includes('Updated the guide. -J'));
+ assert.ok(noteEditorHTML(note).includes('value="Updated the guide. -J"'));
+});

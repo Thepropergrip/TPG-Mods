@@ -1,6 +1,8 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function noteSummary(note){
- const value=String(note.summary||note.text||'').replace(/\s+/g,' ').trim();
+ const summary=String(note.summary||'').replace(/\s+/g,' ').trim();
+ if(summary)return summary;
+ const value=String(note.text||'').replace(/\s+/g,' ').trim();
  // Preserve version/build numbers: sentence punctuation must end the text or
  // be followed by whitespace, rather than another digit.
  return value.match(/^.*?[.!?](?=\s|$)/)?.[0]||value;

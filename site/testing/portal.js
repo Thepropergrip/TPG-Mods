@@ -214,6 +214,7 @@ const actions = {
   tester_suspended: "Tester suspended", tester_revoked: "Tester revoked", code_changed: "Code changed",
   download_failed: "Download failed", download_authorized: "Download authorized", priority_created:"Priority Testing added",priority_updated:"Priority Testing edited",priority_deleted:"Priority Testing removed",settings_updated: "Settings updated",
   release_draft: "Draft release saved", release_published: "Release published", release_withdrawn: "Release withdrawn",
+  helper_closed: "Updater window closed",
   drive_connected: "Google Drive connected", drive_oauth_configured: "Google OAuth settings saved",
   admin_code_changed: "Admin code changed", admin_code_change_failed: "Admin code change failed"
 };

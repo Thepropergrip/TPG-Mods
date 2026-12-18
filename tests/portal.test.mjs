@@ -288,6 +288,7 @@ test('closing the Windows tool preserves the result and revokes its agent token'
  const headers={Authorization:'Bearer '+agent.token};
  assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'POST',{stage:'analyzed',toolClosed:true,ack:true,installedVersion:'0.49.16',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/page.png',status:'present',bytes:10}]},undefined,headers)).status,200);
  const result=await (await f.call('/companion/jobs/'+f.job.id,'GET',undefined,f.tester)).json();assert.equal(result.report.toolClosed,true);assert.equal(result.offline,false);assert.equal(result.report.rows.length,1);
+ const closed=await f.db.prepare("SELECT action FROM portal_audit WHERE action='helper_closed'").all();assert.equal(closed.results.length,1);
  assert.equal((await f.call('/companion/agent/jobs/'+f.job.id,'GET',undefined,undefined,headers)).status,401);
  assert.equal((await f.call('/companion/jobs/'+f.job.id,'POST',{command:'overwrite'},f.tester)).status,409);
 });
