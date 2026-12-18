@@ -8,7 +8,7 @@
 .ms-analysis-popup{position:fixed;inset:auto;margin:0;z-index:20;width:min(1175px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:38px 14px 14px;background:#fff;color:#333;border:1px solid #dedfe2;border-radius:5px;box-shadow:0 12px 42px #0003;overflow:auto}
 .ms-analysis-image{overflow:auto}.ms-analysis-popup img{display:block;width:100%;height:auto;max-height:calc(100dvh - 90px);object-fit:contain}
 .ms-analysis-close{position:absolute;right:8px;top:6px;width:30px;height:28px;border:0;border-radius:3px;background:transparent;color:#555;font-size:24px;line-height:1;cursor:pointer}.ms-analysis-close:hover{background:#f0f0f0}
-.helper-heading>.process-label{white-space:nowrap}.helper-requirement{line-height:1.6}
+.helper-heading>.process-label{white-space:nowrap}.notice.helper-requirement{line-height:1.6;font-weight:600;background:#c65d3b;color:#201b17}
 @media(max-width:560px){.helper-heading .ms-analysis-badge{margin-inline:auto}.ms-analysis-popup img{min-width:760px;max-height:none}}
 :root{color-scheme:light;--bg:#f8f7f3;--panel:#fff;--ink:#292e2b;--muted:#5d655f;--line:#dcded7;--soft:#eff1eb;--accent:#43513b;--amber:#f5ab35;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
