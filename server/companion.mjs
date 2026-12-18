@@ -52,6 +52,12 @@ export async function companionRoute(request,env,ctx,path,deps) {
   const files=release?JSON.parse(release.artifacts_json):{};
   if(!files.manifest||!files.updater||!files.update)reject(409,'The helper is not available for this release yet');
   if(helperWithheld(files.updater.sha256))reject(409,'Automatic updates are temporarily unavailable');
+  if(data.resumeFrom!==undefined){
+   if(!ID.test(data.resumeFrom))reject(400,'Invalid previous check');
+   const previous=await db.prepare('SELECT * FROM portal_companion_jobs WHERE id=?').bind(data.resumeFrom).first();
+   if(!previous||previous.account_id!==ctx.account.id||previous.session_hash!==ctx.session.hash||previous.mod_id!==data.modId||previous.mode!==data.mode)reject(409,'This check cannot be resumed. Start a new check.');
+   if(previous.release_stamp!==stamp(release))reject(409,'The release changed. Start a new check and review its results before installing.');
+  }
   const ticket=randomToken(),id=crypto.randomUUID();
   // Only one active helper job per tester session, so an abandoned page cannot later install.
   await db.batch([db.prepare('DELETE FROM portal_companion_jobs WHERE expires_at<?').bind(now),

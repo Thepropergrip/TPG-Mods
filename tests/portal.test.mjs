@@ -430,3 +430,22 @@ test('an older helper check conflicts without falsely expiring the authenticated
  assert.equal((await f.call('/me','GET',undefined,f.tester)).status,200);
  const job=await next.json();assert.equal((await f.call('/companion/jobs/'+job.id,'GET',undefined,f.tester)).status,200);
 });
+
+test('resuming a closed or expired check creates a fresh same-release job for the unchanged protocol-2 helper',async()=>{
+ for(const expired of [false,true]){const f=await helperFixture();
+  if(expired)await f.db.prepare("UPDATE portal_companion_jobs SET expires_at='2000-01-01T00:00:00Z' WHERE id=?").bind(f.job.id).run();
+  const restarted=await f.call('/companion/jobs','POST',{modId:'raider',mode:'kneeboard',resumeFrom:f.job.id},f.tester);assert.equal(restarted.status,200);const next=await restarted.json();assert.notEqual(next.id,f.job.id);
+  const paired=await f.call('/companion/agent/redeem','POST',{ticket:new URL(next.launch).searchParams.get('ticket'),protocol:2,helperHash:'a'.repeat(64)});assert.equal(paired.status,200);const agent=await paired.json(),headers={Authorization:'Bearer '+agent.token};
+  assert.equal((await f.call('/companion/jobs/'+next.id,'POST',{command:'add'},f.tester)).status,409);
+  assert.equal((await f.call('/companion/agent/jobs/'+next.id,'POST',{stage:'analyzed',installedVersion:'0.49.16',latestVersion:'0.49.16',rows:[{path:'KNEEBOARD/a.png',status:'missing',bytes:1}]},undefined,headers)).status,200);
+  assert.equal((await f.call('/companion/jobs/'+next.id,'POST',{command:'add'},f.tester)).status,200);assert.equal((await(await f.call('/companion/agent/jobs/'+next.id,'GET',undefined,undefined,headers)).json()).command,'add');
+ }
+});
+test('resume binding rejects changed releases, other accounts, sessions and tool modes without starting a new job',async()=>{
+ for(const change of ['release','account','session','mode']){const f=await helperFixture();
+  if(change==='release')await f.db.prepare("UPDATE portal_releases SET variant='Changed' WHERE id='helper-release'").run();
+  if(change==='account')await f.db.prepare("UPDATE portal_companion_jobs SET account_id=(SELECT id FROM portal_accounts WHERE role='admin') WHERE id=?").bind(f.job.id).run();
+  if(change==='session')await f.db.prepare("UPDATE portal_companion_jobs SET session_hash='another-session' WHERE id=?").bind(f.job.id).run();
+  const r=await f.call('/companion/jobs','POST',{modId:'raider',mode:change==='mode'?'mod':'kneeboard',resumeFrom:f.job.id},f.tester);assert.equal(r.status,409,change);assert.equal((await f.db.prepare('SELECT count(*) AS n FROM portal_companion_jobs').first()).n,1);
+ }
+});
