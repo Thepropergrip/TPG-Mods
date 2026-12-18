@@ -65,7 +65,14 @@ async function loadPortal() {
   $("#portal-view .stack").hidden = false;
   portal = await api(modPath("/portal"));
   $("#mod-name").textContent = portal.mod.name;
-  $("#mod-art").hidden = modId !== "raider";
+  const altay = modId === "altay";
+  $("#mod-art").hidden = !["raider","altay"].includes(modId);
+  $("#mod-art").src = altay ? "/testing/assets/altay-woodland.png" : "/testing/assets/raider.png";
+  $("#mod-art").alt = altay ? "TPG Altay Tank in Turkish Woodland camouflage" : "TPG Raider Drone side profile";
+  $(".gallery-card").hidden = modId !== "raider";
+  $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
+  $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
+  $("#open-kneeboards span").textContent = altay ? "Download AKKOR scripts · automatic tool coming later" : "Compare, add, replace or download pages";
   const latest = portal.releases[0];
   $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
   $("#release-status").textContent = latest ? "Latest release Â· " + latest.version + releaseDate(latest.publishedAt) : "Release pending";
@@ -75,10 +82,10 @@ async function loadPortal() {
   $("#latest-notes").innerHTML = releaseNotesHTML(latest?[latest]:[],false);
   $("#notes-empty").hidden = !!latest?.notes.length;
   $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
-  $("#open-kneeboards").disabled = !latest?.available.kneeboard || !latest?.available.manifest;
-  const helperAvailable = !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
+  $("#open-kneeboards").disabled = altay ? !latest?.available.update : !latest?.available.kneeboard || !latest?.available.manifest;
+  const helperAvailable = modId === "raider" && !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
   $("#open-updater").disabled = !helperAvailable;
-  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.";
+  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : (altay ? "Automatic Altay updates are coming later. Use Download full mod for manual installation." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.");
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
   renderPriority('priority',noticeCards(portal,'testing'),'testing');
   renderPriority('dev',noticeCards(portal,'dev'),'dev');
@@ -213,7 +220,7 @@ function releaseEditor(id) {
   const release = releases.find(item => item.id === id);
   const notes = release ? JSON.parse(release.notes_json) : [];
   const artifacts = release ? JSON.parse(release.artifacts_json) : {};
-  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><h3 class="notes-editor-title">Release notes</h3><p class="small">Use a short title and one sentence that states what changed. Include amounts or before/after values when useful. Full details stay collapsed for testers.</p><div id="release-note-entries"></div><button class="btn" id="add-release-note" type="button">Add change</button><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + kind + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
+  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><h3 class="notes-editor-title">Release notes</h3><p class="small">Use a short title and one sentence that states what changed. Include amounts or before/after values when useful. Full details stay collapsed for testers.</p><div id="release-note-entries"></div><button class="btn" id="add-release-note" type="button">Add change</button><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + (modId==='altay'&&kind==='update'?'AKKOR script ZIP (update)':kind) + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
   $("#release-status-edit").value = release?.status || "draft";
   $("#release-note-entries").innerHTML = notes.map(noteEditorHTML).join("");
   $("#add-release-note").onclick = () => $("#release-note-entries").insertAdjacentHTML("beforeend",noteEditorHTML());
@@ -281,6 +288,10 @@ $("#open-updater").onclick = async () => {
 };
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {
+  if(modId === 'altay'){
+    dialog('AKKOR script updates · '+portal.mod.name,'<section class="process-panel"><p class="process-label">Script update</p><h3>Update AKKOR without downloading the full tank</h3><p>Requires the matching full TPG Altay Tank release already installed. Close DCS before installing.</p><p>This ZIP includes the active hook, its bundled spare and all four AKKOR runtime modules. It preserves the tank model, textures and liveries.</p><button class="btn primary" data-download="update">Download AKKOR scripts (.zip)</button><p>For OVGME, use your active Saved Games DCS profile as the configuration root, then import and enable the ZIP. For manual installation, merge its Mods and Scripts folders into that profile. Restart DCS afterward.</p><p class="notice">Automatic AKKOR checks and updates are coming later.</p></section>');
+    return;
+  }
   dialog("Kneeboard tools Â· " + portal.mod.name, '<div id="kneeboard-tools"></div>');
   updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases,helperAvailable:!!(portal.releases[0]?.available.update && portal.releases[0]?.available.updater),onClose:close });
 };
