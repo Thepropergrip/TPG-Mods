@@ -18,6 +18,7 @@
       <a href="#testers" data-admin hidden>Testers</a>
       <a href="#mods" data-admin hidden>Mods</a>
       <a href="#content" data-admin hidden>Content</a>
+      <a href="#issues" data-admin hidden>Issues & Roadmap</a>
       <a href="#settings" data-admin hidden>Settings</a>
       <a href="#history" data-admin hidden>History</a>
       <a href="#integration" data-admin hidden>Drive connection</a>
@@ -90,13 +91,14 @@
       <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><button class="btn" id="dev-edit-button">Add development section</button></div><div id="dev-admin-list" class="notice-admin-list"></div><div id="dev-form" hidden></div></section>
       <div id="release-list" class="admin-list"></div>
     </section>
+    <section id="issues-view" data-view hidden></section>
     <section id="history-view" data-view hidden>
       <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Action history</h1><p>Login, logout, downloads and administrative changes. Times are shown in Eastern Time.</p></div></div>
       <form id="history-form" role="search" class="panel padded">
         <div class="field"><label for="history-query">Search history</label><input id="history-query" type="search" placeholder="Tester, IP, action, setting or reason"></div>
         <div class="filter-grid">
-          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option></select></label>
-          <label class="field">Action<input id="history-action" placeholder="For example login_succeeded"></label>
+          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option><option value="issue">Issue tracker</option></select></label>
+          <label class="field">Action<select id="history-action"><option value="">All recorded actions</option></select></label>
           <label class="field">Sort by<select id="history-sort"><option value="newest">Time · newest first</option><option value="oldest">Time · oldest first</option><option value="testerAsc">Tester · A to Z</option><option value="testerDesc">Tester · Z to A</option></select></label>
         </div>
         <details><summary>Filter by person, IP or date</summary><div class="filter-grid">
@@ -105,6 +107,7 @@
         </div></details>
         <div class="row spread"><span id="history-count" class="small" role="status"></span><div class="row"><button class="btn" type="reset">Reset filters</button><button class="btn primary">Apply filters</button></div></div>
       </form>
+      <div class="row history-export"><label class="field">Export matching history<select id="history-export-format"><option value="csv">CSV</option><option value="pdf">PDF</option><option value="xlsx">XLSX</option></select></label><button class="btn secondary" id="history-export">Export all matching results</button><span class="small">Includes every matching page. No filters = all recorded history.</span></div>
       <div id="history-list" class="history-results"></div><div class="row pager"><button class="btn" id="history-prev">Previous</button><button class="btn" id="history-next">Next</button></div>
     </section>
     <section id="integration-view" data-view hidden>

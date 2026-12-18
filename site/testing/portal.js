@@ -1,3 +1,5 @@
+import {downloadReport} from './report-export.js';
+import {mountIssues} from './issues.js';
 import {altayHelp} from './altay-help.js';
 import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
@@ -10,7 +12,9 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
 let mods = [], adminMods = [], modId = "raider";
 let updaterUI;
+let issuesUI;
 let pendingNotice;
+let displayedHistoryParams='';
 const modPath = path => path + "?mod=" + encodeURIComponent(modId);
 async function refreshMods() {
   mods = (await api("/mods")).mods;
@@ -42,6 +46,7 @@ async function api(path, options = {}) {
   return value;
 }
 function showLogin() {
+  issuesUI?.dispose();issuesUI=null;
   account = null; csrf = null;
   $$("[data-signed],[data-admin],[data-view]").forEach(e => { e.hidden = true; });
   $("#login-view").hidden = false; $("[data-account]").textContent = "";
@@ -119,8 +124,11 @@ async function navigate() {
   if (!account) return;
   message("");
   const page = location.hash.slice(1) || "portal";
+  if(page!=='issues'&&issuesUI){if(!issuesUI.canLeave()){location.hash='issues';return;}issuesUI.dispose();issuesUI=null;}
   $('#main').classList.toggle('portal-wide',page==='portal');
-  const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "history", "integration"] : [])];
+  $('#main').classList.toggle('issues-wide',page==='issues');
+  $('.mod-bar').hidden=page==='issues';
+  const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "issues", "history", "integration"] : [])];
   if (!allowed.includes(page)) { location.hash = "portal"; return; }
   $$("[data-view]").forEach(e => { e.hidden = e.id !== page + "-view"; });
   $$(".toplinks a").forEach(e => {
@@ -132,6 +140,7 @@ async function navigate() {
       adminMods = (await api("/admin/mods")).mods;
       $("#mod-list").innerHTML = adminMods.map(m => '<article class="panel padded"><div class="row spread"><div><h2>' + text(m.name) + '</h2><span class="tag">' + text(m.status) + '</span><p>' + text(m.description) + '</p></div><button class="btn" data-edit-mod="' + text(m.id) + '">Manage mod</button></div></article>').join("");
     }
+    if (page === "issues") {if(!issuesUI)issuesUI=mountIssues($("#issues-view"),{api,account});else await issuesUI.refresh();}
     if (page === "portal") await loadPortal();
     if (page === "testers") { accounts = (await api("/admin/accounts")).accounts; renderTesters(); }
     if (page === "settings" || page === "content") {
@@ -256,10 +265,18 @@ function readable(value) {
   if (typeof value !== "object") return String(value);
   return Object.entries(value).map(([key, item]) => key + " · " + (item === null ? "Default / unlimited" : (typeof item === "object" ? readable(item) : item))).join("\n");
 }
-async function loadHistory() {
+function historyParams() {
   const params = new URLSearchParams({ offset: historyOffset });
   for (const [id, key] of [["query", "q"], ["kind", "kind"], ["action", "action"], ["sort", "sort"], ["actor", "actor"], ["subject", "subject"], ["ip", "ip"], ["from", "from"], ["to", "to"]]) if ($("#history-" + id).value) params.set(key, $("#history-" + id).value);
-  const result = await api("/admin/history?" + params);
+  return params;
+}
+async function loadHistory() {
+  const query=historyParams();
+  const result = await api("/admin/history?" + query);displayedHistoryParams=query.toString();
+  const selectedAction=$("#history-action").value;
+  $("#history-action").innerHTML='<option value="">All recorded actions</option>'+(result.actionOptions||[]).map(action=>'<option value="'+text(action)+'">'+text(actions[action]||action.replaceAll("_"," "))+'</option>').join("");
+  if(selectedAction&&!result.actionOptions?.includes(selectedAction))$("#history-action").add(new Option(selectedAction+" · no longer recorded",selectedAction));
+  $("#history-action").value=selectedAction;
   historyTotal = result.total;
   $("#history-count").textContent = result.total + " matching actions";
   $("#history-list").innerHTML = result.records.map(record =>
@@ -343,6 +360,8 @@ document.addEventListener('click',async event=>{
     control.disabled=true;try{await api(modPath('/admin/notice-cards/'+encodeURIComponent(id)),{method:'DELETE'});await navigate();message('Section removed.');}catch(error){message(error.message,true);control.disabled=false;}
   }
 });
+$("#history-export").onclick=async()=>{const button=$("#history-export");button.disabled=true;try{const p=new URLSearchParams(displayedHistoryParams);p.delete('offset');p.set('export','1');const result=await api('/admin/history?'+p);await downloadReport($("#history-export-format").value,{title:'TPG Transaction History',filters:[...p].filter(([k,v])=>k!=='export'&&v).map(([k,v])=>k+': '+v).join(' · ')||'All history · all time',columns:['ID','Time (UTC)','Actor','Subject','Type','Action','IP','Session reference','Reason','Before','After'],rows:result.records.map(r=>[r.id,r.at,r.actor_name,r.subject_name,r.kind,r.action,r.ip,r.session_ref,r.reason,r.before,r.after])});}catch(e){message(e.message,true);}finally{button.disabled=false;}};
+$("#history-action").onchange=async()=>{historyOffset=0;try{await loadHistory();}catch(e){message(e.message,true);}};
 $("#history-form").onsubmit = async event => { event.preventDefault(); historyOffset = 0; try { await loadHistory(); } catch (e) { message(e.message, true); } };
 $("#history-form").onreset = () => { historyOffset = 0; setTimeout(() => loadHistory().catch(e => message(e.message, true)), 0); };
 $("#history-prev").onclick = async () => { historyOffset = Math.max(0, historyOffset - 50); await loadHistory(); };

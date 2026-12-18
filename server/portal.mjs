@@ -1,3 +1,4 @@
+import {issueRoute} from './issues.mjs';
 import {portalHelper} from './helper-files.mjs';
 import {availableArtifacts} from './helper-security.mjs';
 import { companionRoute } from './companion.mjs';
@@ -221,9 +222,10 @@ async function history(url, db) {
   const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
   const sort = { newest: "at DESC,id DESC", oldest: "at ASC,id ASC", testerAsc: "subject_name ASC,at DESC", testerDesc: "subject_name DESC,at DESC" }[p.get("sort")] || "at DESC,id DESC";
   const offset = Math.max(0, Math.min(1000000, Number(p.get("offset")) || 0));
-  const rows = await db.prepare("SELECT * FROM portal_audit" + where + " ORDER BY " + sort + " LIMIT 50 OFFSET ?").bind(...args, offset).all();
+  const rows = await db.prepare("SELECT * FROM portal_audit" + where + " ORDER BY " + sort + (p.get("export")==="1"?"":" LIMIT 50 OFFSET ?")).bind(...args,...(p.get("export")==="1"?[]:[offset])).all();
   const count = await db.prepare("SELECT count(*) total FROM portal_audit" + where).bind(...args).first();
-  return response({ records: rows.results.map(row => ({ ...row, before: JSON.parse(row.before_json), after: JSON.parse(row.after_json), before_json: undefined, after_json: undefined })), total: count.total, offset });
+  const actionOptions=(await db.prepare("SELECT DISTINCT action FROM portal_audit ORDER BY action").all()).results.map(r=>r.action);
+  return response({ actionOptions, records: rows.results.map(row => ({ ...row, before: JSON.parse(row.before_json), after: JSON.parse(row.after_json), before_json: undefined, after_json: undefined })), total: count.total, offset });
 }
 async function secretKey(env) {
   const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(env.PORTAL_PEPPER + ":integration"));
@@ -437,6 +439,7 @@ export async function handlePortal(request, env) {
     }
     if (/^\/downloads\/[a-f0-9-]+$/.test(path) && request.method === "GET") return await streamDownload(request, env, ctx, path.split("/").pop());
     if (ctx.account.role !== "admin") reject(403, "Request rejected");
+    if(path.startsWith('/admin/issues'))return await issueRoute(request,env,ctx,path,{response,reject,body});
     if (path === "/admin/login-limits" && request.method === "GET") {
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const result = await db.prepare("SELECT * FROM portal_login_guards WHERE instr(ip,?)>0 ORDER BY updated_at DESC LIMIT 100").bind((url.searchParams.get("ip") || "").slice(0, 60)).all();
