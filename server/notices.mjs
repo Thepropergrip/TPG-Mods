@@ -1,15 +1,20 @@
-import {colorId,plainDocument,validateDocument,documentText} from '../site/testing/priority-content.js';
+import {colorId,titleBulletId,plainDocument,validateDocument,documentText} from '../site/testing/priority-content.js';
 
 export async function readNotices(db,mod) {
   const rows=(await db.prepare('SELECT * FROM portal_notices WHERE mod_id=?').bind(mod.id).all()).results;
   const testing=rows.find(r=>r.kind==='testing'),dev=rows.find(r=>r.kind==='dev');
-  const decode=row=>row?{title:row.title,text:row.body_text,titleColor:row.title_color,document:validateDocument(JSON.parse(row.document_json)),updatedAt:row.updated_at}:null;
+  const decode=row=>row?{title:row.title,text:row.body_text,titleColor:row.title_color,titleBullet:row.title_bullet||'',document:validateDocument(JSON.parse(row.document_json)),updatedAt:row.updated_at}:null;
   // The existing plain text remains authoritative for older admin clients.
   const compatible=testing&&testing.title===mod.priority_title&&testing.body_text===mod.priority_text;
+  const extra=(await db.prepare('SELECT * FROM portal_notice_cards WHERE mod_id=? ORDER BY sort_order,created_at,id').bind(mod.id).all()).results;
+  const primaryTesting={id:'testing-main',kind:'testing',title:mod.priority_title,text:mod.priority_text,titleColor:compatible?testing.title_color:'',titleBullet:compatible?testing.title_bullet||'':'',document:compatible?decode(testing).document:plainDocument(mod.priority_text)};
   return {priorityTitle:mod.priority_title,priorityText:mod.priority_text,
     priorityTitleColor:compatible?testing.title_color:'',
+    priorityTitleBullet:primaryTesting.titleBullet,
     priorityDocument:compatible?decode(testing).document:plainDocument(mod.priority_text),
-    devPriorities:decode(dev)};
+    devPriorities:decode(dev),
+    testingSections:[...(mod.priority_title||mod.priority_text?[primaryTesting]:[]),...extra.filter(r=>r.kind==='testing').map(r=>({id:r.id,kind:r.kind,...decode(r)}))],
+    devSections:[...(dev?[{id:'dev-main',kind:'dev',...decode(dev)}]:[]),...extra.filter(r=>r.kind==='dev').map(r=>({id:r.id,kind:r.kind,...decode(r)}))]};
 }
 export function cleanNotice(data,kind) {
   const legacy=kind==='testing';
@@ -21,9 +26,9 @@ export function cleanNotice(data,kind) {
   const clean=validateDocument(document??plainDocument(rawText??''));
   const text=documentText(clean);
   if(!title.trim()&&!text.trim())throw Error('Add a title or instructions');
-  return {title:title.trim(),text,document:clean,titleColor:colorId(legacy?data.priorityTitleColor:data.titleColor)};
+  return {title:title.trim(),text,document:clean,titleColor:colorId(legacy?data.priorityTitleColor:data.titleColor),titleBullet:titleBulletId(legacy?data.priorityTitleBullet:data.titleBullet)};
 }
 export function noticeWrite(db,modId,kind,value) {
-  return db.prepare('INSERT INTO portal_notices(mod_id,kind,title,body_text,title_color,document_json,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(mod_id,kind) DO UPDATE SET title=excluded.title,body_text=excluded.body_text,title_color=excluded.title_color,document_json=excluded.document_json,updated_at=excluded.updated_at')
-    .bind(modId,kind,value.title,value.text,value.titleColor,JSON.stringify(value.document),new Date().toISOString());
+  return db.prepare('INSERT INTO portal_notices(mod_id,kind,title,body_text,title_color,title_bullet,document_json,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(mod_id,kind) DO UPDATE SET title=excluded.title,body_text=excluded.body_text,title_color=excluded.title_color,title_bullet=excluded.title_bullet,document_json=excluded.document_json,updated_at=excluded.updated_at')
+    .bind(modId,kind,value.title,value.text,value.titleColor,value.titleBullet||'',JSON.stringify(value.document),new Date().toISOString());
 }

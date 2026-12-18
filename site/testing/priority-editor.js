@@ -1,8 +1,8 @@
-import {COLORS,BULLETS,escapeText,colorId,plainDocument,documentHTML,validateDocument,documentText} from './priority-content.js';
+import {COLORS,STANDARD_COLORS,EARTH_COLORS,BULLETS,escapeText,colorId,titleBulletId,titleMarkerHTML,plainDocument,documentHTML,validateDocument,documentText} from './priority-content.js';
 
 function paletteHTML(id,label,value='') {
-  return '<fieldset class="color-picker"><legend>'+label+'</legend><div class="color-swatches" role="group" aria-label="'+label+'">'+
-    [{id:'',name:'Default',hex:null},...COLORS].map(c=>'<button type="button" class="color-swatch '+(c.id?'swatch-'+c.id:'swatch-default')+'" data-'+id+'="'+c.id+'" aria-label="'+c.name+'" title="'+c.name+'" aria-pressed="'+(c.id===value)+'"><span aria-hidden="true">'+(c.id===value?'✓':'')+'</span></button>').join('')+'</div><span class="small" data-color-label="'+id+'">'+(COLORS.find(c=>c.id===value)?.name||'Default')+'</span></fieldset>';
+  const swatch=c=>'<button type="button" class="color-swatch '+(c.id?'swatch-'+c.id:'swatch-default')+'" data-'+id+'="'+c.id+'" aria-label="'+c.name+'" title="'+c.name+'" aria-pressed="'+(c.id===value)+'"><span aria-hidden="true">'+(c.id===value?'✓':'')+'</span></button>';
+  return '<fieldset class="color-picker"><legend>'+label+'</legend><div class="color-default">'+swatch({id:'',name:'Default'})+'<span class="small">Default</span></div>'+[[STANDARD_COLORS,'Standard colors'],[EARTH_COLORS,'Earth tones']].map(([colors,name])=>'<div class="color-family"><p>'+name+'</p><div class="color-swatches" role="group" aria-label="'+name+' · '+label+'">'+colors.map(swatch).join('')+'</div></div>').join('')+'<span class="small" data-color-label="'+id+'">'+(COLORS.find(c=>c.id===value)?.name||'Default')+'</span></fieldset>';
 }
 function inheritedFormat(node,format) {
   const next={...format},tag=node.nodeName;
@@ -51,8 +51,8 @@ export function editorDocument(editor) {
   walk(editor);return validateDocument({version:1,blocks});
 }
 export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
-  const id=root.id;let selectedRange,titleColor=colorId(value.titleColor||'');
-  root.innerHTML='<form class="notice-editor"><label class="field">'+(label==='Priority Testing'?'Testing focus':'Development focus')+'<input data-title maxlength="160" value="'+escapeText(value.title||'')+'"></label>'+paletteHTML('title-color','Title color',titleColor)+
+  const id=root.id;let selectedRange,titleColor=colorId(value.titleColor||''),titleBullet=titleBulletId(value.titleBullet||'');
+  root.innerHTML='<form class="notice-editor"><label class="field">'+(label==='Priority Testing'?'Testing focus':'Development focus')+'<span class="notice-title-entry"><span data-title-marker-preview aria-hidden="true"></span><input data-title maxlength="160" value="'+escapeText(value.title||'')+'"></span></label><label class="field">Title marker<select data-title-bullet><option value="">No marker</option>'+BULLETS.filter(b=>b.id!=='number').map(b=>'<option value="'+b.id+'" '+(b.id===titleBullet?'selected':'')+'>'+b.name+'</option>').join('')+'</select></label>'+paletteHTML('title-color','Title color',titleColor)+
     '<label class="editor-label" id="'+id+'-label">'+(label==='Priority Testing'?'Testing instructions':'Development notes')+'</label><div class="rich-toolbar" role="toolbar" aria-label="Text formatting">'+
     '<button type="button" data-command="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button><button type="button" data-command="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button><button type="button" data-command="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>'+
     '<select data-block aria-label="Paragraph style"><option value="p">Paragraph</option><option value="h3">Heading</option></select><select data-bullets aria-label="Bullet style"><option value="">List style…</option><option value="none">No list</option>'+BULLETS.map(b=>'<option value="'+b.id+'">'+b.name+'</option>').join('')+'</select>'+
@@ -62,6 +62,8 @@ export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
     '<div class="editor-foot"><span class="small" data-count></span><span class="small">Select text to format it. Paste inserts plain text.</span></div><p class="form-error" role="alert"></p><div class="form-actions"><button type="button" class="textbtn" data-cancel>Cancel</button><button class="btn primary">Save '+label+'</button></div></form>';
   root.hidden=false;
   const editor=root.querySelector('.rich-editor'),title=root.querySelector('[data-title]');
+  const markerPreview=()=>{const preview=root.querySelector('[data-title-marker-preview]');preview.innerHTML=titleMarkerHTML(titleBullet);preview.hidden=!titleBullet;preview.className=titleColor?'text-color-'+titleColor:'';};
+  root.querySelector('[data-title-bullet]').onchange=event=>{titleBullet=titleBulletId(event.target.value);markerPreview();};
   const remember=()=>{const selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.anchorNode)){selectedRange=selection.getRangeAt(0).cloneRange();for(const cmd of ['bold','italic','underline'])root.querySelector('[data-command="'+cmd+'"]').setAttribute('aria-pressed',String(document.queryCommandState(cmd)));}};
   const restore=()=>{editor.focus();const sel=window.getSelection();if(selectedRange&&editor.contains(selectedRange.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(selectedRange);}else{const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}};
   const command=(name,arg)=>{restore();document.execCommand(name,false,arg);remember();updateCount();};
@@ -89,13 +91,13 @@ export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
     root.querySelectorAll('[data-'+kind+']').forEach(button=>{const active=button.dataset[kind==='title-color'?'titleColor':'textColor']===color;button.setAttribute('aria-pressed',String(active));button.firstElementChild.textContent=active?'✓':'';});
     root.querySelector('[data-color-label="'+kind+'"]').textContent=COLORS.find(c=>c.id===color)?.name||'Default';
   }
-  root.querySelectorAll('[data-title-color]').forEach(button=>button.onclick=()=>{titleColor=button.dataset.titleColor;selectColor('title-color',titleColor);title.className='text-color-'+titleColor;});
+  root.querySelectorAll('[data-title-color]').forEach(button=>button.onclick=()=>{titleColor=button.dataset.titleColor;selectColor('title-color',titleColor);title.className='text-color-'+titleColor;markerPreview();});
   root.querySelectorAll('[data-text-color]').forEach(button=>{button.onmousedown=e=>e.preventDefault();button.onclick=()=>{const color=button.dataset.textColor;command('foreColor',COLORS.find(c=>c.id===color)?.hex||'#292e2b');selectColor('text-color',color);};});
-  title.className='text-color-'+titleColor;
+  title.className='text-color-'+titleColor;markerPreview();
   root.querySelector('[data-cancel]').onclick=()=>{root.hidden=true;onCancel?.();};
   root.querySelector('form').onsubmit=async event=>{
     event.preventDefault();const submit=root.querySelector('button[type="submit"],.form-actions .primary');submit.disabled=true;
-    try{const document=editorDocument(editor);await onSave({title:title.value,text:documentText(document),titleColor,document});}
+    try{const document=editorDocument(editor);await onSave({title:title.value,text:documentText(document),titleColor,titleBullet,document});}
     catch(error){root.querySelector('.form-error').textContent=error.message;}
     finally{submit.disabled=false;}
   };

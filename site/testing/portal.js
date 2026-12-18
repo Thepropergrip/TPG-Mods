@@ -2,7 +2,7 @@ import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
 import { releaseNotesHTML,noteEditorHTML } from './release-notes.js';
-import {documentHTML,plainDocument} from './priority-content.js';
+import {documentHTML,plainDocument,titleMarkerHTML} from './priority-content.js';
 import {mountPriorityEditor} from './priority-editor.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -80,16 +80,22 @@ async function loadPortal() {
   $("#open-updater").disabled = !helperAvailable;
   $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.";
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
-  renderPriority('priority',{title:portal.priorityTitle,text:portal.priorityText,titleColor:portal.priorityTitleColor,document:portal.priorityDocument},'testing');
-  renderPriority('dev',portal.devPriorities,'dev');
+  renderPriority('priority',noticeCards(portal,'testing'),'testing');
+  renderPriority('dev',noticeCards(portal,'dev'),'dev');
 }
-function renderPriority(prefix,value,kind){
-  const exists=!!(value?.title?.trim()||value?.text?.trim());
-  $('#'+prefix+'-section').hidden=!exists&&account.role!=='admin';
-  const title=$('#'+prefix+'-title');title.textContent=value?.title||'';
-  title.className=value?.titleColor?'text-color-'+value.titleColor:'';
-  $('#'+prefix+'-text').innerHTML=exists?documentHTML(value?.document??plainDocument(value?.text||'')):'<p class="small">'+(kind==='testing'?'No testing instructions posted.':'No development notes posted.')+'</p>';
-  $('[data-open-notice="'+kind+'"]').textContent=(exists?'Edit ':'Add ')+(kind==='testing'?'Priority Testing':'Dev Priorities');
+function noticeCards(value,kind){
+  if(kind==='testing')return value.testingSections??(value.priorityTitle||value.priorityText?[{id:'testing-main',kind,title:value.priorityTitle,text:value.priorityText,titleColor:value.priorityTitleColor,titleBullet:value.priorityTitleBullet,document:value.priorityDocument}]:[]);
+  return value.devSections??(value.devPriorities?[{id:'dev-main',kind,...value.devPriorities}]:[]);
+}
+function noticeTitle(card){return '<h3 class="notice-title '+(card.titleColor?'text-color-'+card.titleColor:'')+'">'+titleMarkerHTML(card.titleBullet)+'<span>'+text(card.title||'Untitled section')+'</span></h3>';}
+function renderPriority(prefix,cards,kind){
+  $('#'+prefix+'-section').hidden=!cards.length&&account.role!=='admin';
+  $('#'+prefix+'-cards').innerHTML=cards.map(card=>'<article class="panel priority-column '+(kind==='dev'?'dev-column':'')+'" data-notice-card="'+text(card.id)+'">'+noticeTitle(card)+'<div class="rich-content">'+documentHTML(card.document??plainDocument(card.text||''))+'</div>'+(account.role==='admin'?'<a class="textbtn" href="#content" data-open-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</a>':'')+'</article>').join('')||(account.role==='admin'?'<p class="small">No sections posted yet.</p>':'');
+}
+function renderNoticeAdmin(prefix,kind){
+  const cards=noticeCards(config,kind);$('#'+prefix+'-admin-status').textContent=cards.length+' section'+(cards.length===1?'':'s')+' shown on this mod’s tester page.';
+  $('#'+prefix+'-form').hidden=true;
+  $('#'+prefix+'-admin-list').innerHTML=cards.map(card=>'<article class="notice-admin-row"><div>'+noticeTitle(card)+'<p class="small">'+text(card.text?.slice(0,180)||'')+'</p></div><div class="row"><button class="textbtn" data-edit-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</button><button class="textbtn" data-remove-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Remove section</button></div></article>').join('');
 }
 async function navigate() {
   if (!account) return;
@@ -115,15 +121,10 @@ async function navigate() {
       config = await api(modPath("/admin/settings"));
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
       if (page === "content") {
-        const exists=!!(config.priorityTitle?.trim()||config.priorityText?.trim());
-        $('#priority-admin-status').textContent=exists?'Shown on this mod’s tester page.':'Not shown on the tester page.';
-        $('#priority-edit-button').textContent=exists?'Edit Priority Testing':'Add Priority Testing';$('#priority-delete-button').hidden=!exists;$('#priority-form').hidden=true;
-        const devExists=!!(config.devPriorities?.title||config.devPriorities?.text);
-        $('#dev-admin-status').textContent=devExists?'Shown on this mod’s tester page.':'Not shown on the tester page.';
-        $('#dev-edit-button').textContent=devExists?'Edit Dev Priorities':'Add Dev Priorities';$('#dev-delete-button').hidden=!devExists;$('#dev-form').hidden=true;
+        renderNoticeAdmin('priority','testing');renderNoticeAdmin('dev','dev');
         releases = (await api(modPath("/admin/releases"))).releases;
         $("#release-list").innerHTML = releases.map(r => '<article class="panel padded"><div class="row spread"><div><h2>' + text(r.version) + '</h2><span class="tag">' + text(r.status) + '</span></div><button class="btn" data-edit-release="' + r.id + '">Edit release</button></div></article>').join("") || '<p class="notice">No releases have been created.</p>';
-        if(pendingNotice){const kind=pendingNotice;pendingNotice=null;openPriorityEditor(kind);}
+        if(pendingNotice){const next=pendingNotice;pendingNotice=null;openPriorityEditor(next.kind,next.id);}
       }
     }
     if (page === "history") await loadHistory();
@@ -303,19 +304,26 @@ $("#settings-form").onsubmit = async event => {
     await saveSettings({ limits });
   } catch (error) { message(error.message, true); }
 };
-function openPriorityEditor(kind){
+function openPriorityEditor(kind,id){
   const testing=kind==='testing',prefix=testing?'priority':'dev',label=testing?'Priority Testing':'Dev Priorities';
-  const value=testing?{title:config.priorityTitle,text:config.priorityText,titleColor:config.priorityTitleColor,document:config.priorityDocument}:config.devPriorities||{};
+  const value=id?noticeCards(config,kind).find(card=>card.id===id):{};if(!value){message('Section no longer exists.',true);return;}
   mountPriorityEditor($('#'+prefix+'-form'),value,{label,onSave:async next=>{
-    await api(modPath(testing?'/admin/priority':'/admin/dev-priorities'),{method:'PUT',body:testing?{priorityTitle:next.title,priorityText:next.text,priorityTitleColor:next.titleColor,priorityDocument:next.document}:next});
-    await navigate();message(label+' saved.');
+    await api(modPath('/admin/notice-cards'+(id?'/'+encodeURIComponent(id):'')),{method:id?'PUT':'POST',body:{kind,...next}});
+    await navigate();message((testing?'Testing':'Development')+' section saved.');
   }});
 }
-$$('[data-open-notice]').forEach(link=>link.onclick=()=>{pendingNotice=link.dataset.openNotice;});
 $('#priority-edit-button').onclick=()=>openPriorityEditor('testing');
 $('#dev-edit-button').onclick=()=>openPriorityEditor('dev');
-$('#priority-delete-button').onclick=async()=>{if(!confirm('Remove Priority Testing from this mod’s tester page?'))return;try{await api(modPath('/admin/priority'),{method:'DELETE'});await navigate();message('Priority Testing removed.');}catch(error){message(error.message,true);}};
-$('#dev-delete-button').onclick=async()=>{if(!confirm('Remove Dev Priorities from this mod’s tester page?'))return;try{await api(modPath('/admin/dev-priorities'),{method:'DELETE'});await navigate();message('Dev Priorities removed.');}catch(error){message(error.message,true);}};
+document.addEventListener('click',async event=>{
+  const control=event.target.closest('[data-open-notice],[data-edit-notice],[data-remove-notice]');if(!control||account?.role!=='admin')return;
+  const id=control.dataset.noticeId;
+  if(control.dataset.openNotice){pendingNotice={kind:control.dataset.openNotice,id};return;}
+  if(control.dataset.editNotice){openPriorityEditor(control.dataset.editNotice,id);return;}
+  if(control.dataset.removeNotice){
+    if(!confirm('Remove this '+(control.dataset.removeNotice==='testing'?'testing':'development')+' section?'))return;
+    control.disabled=true;try{await api(modPath('/admin/notice-cards/'+encodeURIComponent(id)),{method:'DELETE'});await navigate();message('Section removed.');}catch(error){message(error.message,true);control.disabled=false;}
+  }
+});
 $("#history-form").onsubmit = async event => { event.preventDefault(); historyOffset = 0; try { await loadHistory(); } catch (e) { message(e.message, true); } };
 $("#history-form").onreset = () => { historyOffset = 0; setTimeout(() => loadHistory().catch(e => message(e.message, true)), 0); };
 $("#history-prev").onclick = async () => { historyOffset = Math.max(0, historyOffset - 50); await loadHistory(); };

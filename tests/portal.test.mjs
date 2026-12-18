@@ -360,6 +360,37 @@ test('formatted testing and dev priorities are admin-only, isolated by mod, and 
  const audit=(await f.db.prepare("SELECT action FROM portal_audit WHERE action LIKE 'dev_priority_%'").all()).results;assert.deepEqual(audit.map(r=>r.action),['dev_priority_created','dev_priority_deleted']);
 });
 
+test('multiple testing and development sections preserve each other, support title markers, and enforce admin/mod scope',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ await f.db.prepare("INSERT INTO portal_mods(id,name) VALUES('other','Other mod')").run();
+ await f.call('/admin/priority','PUT',{priorityTitle:'Existing focus -J',priorityText:'Keep the owner text.',priorityTitleBullet:'tolun'},admin);
+ const created=[];
+ for(const [kind,title,titleBullet] of [['testing','Testing two','mam-l'],['testing','Testing three','arrow'],['dev','Development one','tolun'],['dev','Development two','mam-l']]){
+  const data={kind,title,text:'Independent instructions: '+title,titleColor:kind==='dev'?'moss':'navy',titleBullet,document:{version:1,blocks:[{type:'p',runs:[{text:'Independent instructions: '+title,color:'ochre'}]}]}};
+  assert.equal((await f.call('/admin/notice-cards','POST',data,tester)).status,403);
+  const r=await f.call('/admin/notice-cards','POST',data,admin);assert.equal(r.status,200);created.push((await r.json()).card);
+ }
+ let portal=await(await f.call('/portal','GET',undefined,tester)).json();
+ assert.equal(portal.testingSections.length,3);assert.equal(portal.devSections.length,2);assert.equal(portal.testingSections[0].title,'Existing focus -J');assert.equal(portal.testingSections[0].titleBullet,'tolun');
+ assert.deepEqual(portal.devSections.map(c=>c.titleBullet),['tolun','mam-l']);
+ assert.equal(portal.devSections[0].titleColor,'moss');assert.equal(portal.devSections[0].document.blocks[0].runs[0].color,'ochre');
+ const [second,third]=created;
+ assert.equal((await f.call('/admin/notice-cards/'+second.id,'PUT',{title:'Edited second',text:'Changed independently.',titleBullet:'check'},tester)).status,403);
+ assert.equal((await f.call('/admin/notice-cards/'+second.id,'DELETE',undefined,tester)).status,403);
+ assert.equal((await f.call('/admin/notice-cards/'+second.id+'?mod=other','PUT',{title:'Wrong mod',text:'No'},admin)).status,404);
+ assert.equal((await f.call('/admin/notice-cards/'+second.id+'?mod=other','DELETE',undefined,admin)).status,404);
+ assert.equal((await f.call('/admin/notice-cards/'+second.id,'PUT',{title:'Edited second',text:'Changed independently.',titleBullet:'check'},admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.testingSections.find(c=>c.id===third.id).title,'Testing three');assert.equal(portal.testingSections.find(c=>c.id===second.id).titleBullet,'check');
+ assert.equal((await f.call('/admin/notice-cards','POST',{kind:'dev',title:'Bad marker',text:'No',titleBullet:'url(https://bad.test)'},admin)).status,400);
+ assert.equal((await f.call('/admin/notice-cards','POST',{kind:'invalid',title:'Bad kind',text:'No'},admin)).status,400);
+ assert.equal((await f.call('/admin/notice-cards/testing-main','DELETE',undefined,admin)).status,200);
+ assert.equal((await f.call('/admin/notice-cards/'+second.id,'DELETE',undefined,admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.testingSections.length,1);assert.equal(portal.testingSections[0].id,third.id);assert.equal(portal.devSections.length,2);assert.equal(portal.priorityTitle,'');
+ await f.call('/admin/dev-priorities','PUT',{title:'Existing dev',text:'Keep existing dev.',titleBullet:'mam-l'},admin);
+ assert.equal((await f.call('/admin/notice-cards/dev-main','PUT',{title:'Edited original dev',text:'Original stays editable.',titleBullet:'tolun'},admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.devSections.length,3);assert.equal(portal.devSections[0].titleBullet,'tolun');assert.equal(portal.devSections[1].title,'Development one');
+});
+
 test('Microsoft-cleared helper is available for new scoped jobs after owner-authorized reactivation',async()=>{
  const f=await helperFixture();
  const sha='2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8';

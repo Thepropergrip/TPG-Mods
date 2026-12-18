@@ -497,10 +497,30 @@ export async function handlePortal(request, env) {
     if (path === "/admin/accounts" && request.method === "POST") return await manageAccount(request, env, ctx);
     if (/^\/admin\/accounts\/[a-f0-9-]+$/.test(path) && request.method === "PUT") return await manageAccount(request, env, ctx, path.split("/").pop());
     if (path === "/admin/history" && request.method === "GET") return await history(url, db);
+    const cardRoute=path.match(/^\/admin\/notice-cards(?:\/([a-z0-9-]+))?$/);
+    if(cardRoute&&['POST','PUT','DELETE'].includes(request.method)){
+      const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider'),id=cardRoute[1];
+      if((!id&&request.method!=='POST')||(id&&request.method==='POST'))reject(404,'Section not found');
+      const config=await readNotices(db,mod),current=id?[...config.testingSections,...config.devSections].find(c=>c.id===id):null;
+      if(id&&!current)reject(404,'Section not found');
+      const deleted=request.method==='DELETE',data=deleted?{}:await body(request,64000),kind=current?.kind||data.kind;
+      if(!['testing','dev'].includes(kind))reject(400,'Choose testing or development');
+      let next=null;if(!deleted){try{next=cleanNotice(data,'card');}catch(error){reject(400,error.message);}}
+      const cardId=id||crypto.randomUUID(),primary=['testing-main','dev-main'].includes(cardId),statements=[];
+      if(primary){
+        statements.push(deleted?db.prepare('DELETE FROM portal_notices WHERE mod_id=? AND kind=?').bind(mod.id,kind):noticeWrite(db,mod.id,kind,next));
+        if(kind==='testing')statements.push(db.prepare('UPDATE portal_mods SET priority_title=?,priority_text=? WHERE id=?').bind(next?.title||'',next?.text||'',mod.id));
+      }else if(deleted)statements.push(db.prepare('DELETE FROM portal_notice_cards WHERE id=? AND mod_id=?').bind(cardId,mod.id));
+      else if(id)statements.push(db.prepare('UPDATE portal_notice_cards SET title=?,body_text=?,title_color=?,title_bullet=?,document_json=?,updated_at=? WHERE id=? AND mod_id=?').bind(next.title,next.text,next.titleColor,next.titleBullet,JSON.stringify(next.document),new Date().toISOString(),cardId,mod.id));
+      else{const at=new Date().toISOString();statements.push(db.prepare('INSERT INTO portal_notice_cards(id,mod_id,kind,title,body_text,title_color,title_bullet,document_json,sort_order,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,COALESCE((SELECT MAX(sort_order)+1 FROM portal_notice_cards WHERE mod_id=? AND kind=?),0),?,?)').bind(cardId,mod.id,kind,next.title,next.text,next.titleColor,next.titleBullet,JSON.stringify(next.document),mod.id,kind,at,at));}
+      const action=(kind==='testing'?'priority_':'dev_priority_')+(deleted?'deleted':id?'updated':'created');
+      statements.push(audit(db,ctx,action,'settings',ctx.account,{modId:mod.id,sectionId:cardId,...current},{modId:mod.id,sectionId:cardId,...next}));await db.batch(statements);
+      return response(deleted?{ok:true}:{card:{id:cardId,kind,...next}});
+    }
     if(['/admin/priority','/admin/dev-priorities'].includes(path)&&['PUT','DELETE'].includes(request.method)){
       const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider');
       const kind=path==='/admin/priority'?'testing':'dev',config=await readNotices(db,mod);
-      const current=kind==='testing'?{title:config.priorityTitle,text:config.priorityText,titleColor:config.priorityTitleColor,document:config.priorityDocument}:config.devPriorities;
+      const current=kind==='testing'?{title:config.priorityTitle,text:config.priorityText,titleColor:config.priorityTitleColor,titleBullet:config.priorityTitleBullet,document:config.priorityDocument}:config.devPriorities;
       const deleted=request.method==='DELETE';let next=null;
       if(!deleted){try{next=cleanNotice(await body(request,64000),kind);}catch(error){reject(400,error.message);}}
       const statements=[deleted?db.prepare('DELETE FROM portal_notices WHERE mod_id=? AND kind=?').bind(mod.id,kind):noticeWrite(db,mod.id,kind,next)];
@@ -508,7 +528,7 @@ export async function handlePortal(request, env) {
       const action=(kind==='testing'?'priority_':'dev_priority_')+(deleted?'deleted':current?.title||current?.text?'updated':'created');
       statements.push(audit(db,ctx,action,'settings',ctx.account,{modId:mod.id,...current},{modId:mod.id,...next}));
       await db.batch(statements);
-      return response(kind==='testing'?{priorityTitle:next?.title||'',priorityText:next?.text||'',priorityTitleColor:next?.titleColor||'',priorityDocument:next?.document||null}:next||{deleted:true});
+      return response(kind==='testing'?{priorityTitle:next?.title||'',priorityText:next?.text||'',priorityTitleColor:next?.titleColor||'',priorityTitleBullet:next?.titleBullet||'',priorityDocument:next?.document||null}:next||{deleted:true});
     }
     if (path === "/admin/settings" && request.method === "GET") return response(await settings(db, await requireMod(db, ctx.account, url.searchParams.get("mod") || "raider")));
     if (path === "/admin/settings" && request.method === "PUT") {

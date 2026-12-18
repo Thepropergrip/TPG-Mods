@@ -2,6 +2,10 @@
 .priority-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;min-width:0}
 .priority-column{padding:24px;min-width:0;border-top:4px solid #b7832e}
 .priority-column.dev-column{border-top-color:#657e68}
+.priority-column-group{min-width:0;display:grid;gap:16px;align-content:start}.column-heading h2{font-size:21px;line-height:1.35}.column-heading{padding:0 3px}.priority-card-list{display:grid;gap:18px;min-width:0}.priority-column-group>.textbtn{justify-self:start}
+.notice-title{display:flex;align-items:flex-start;gap:9px;min-width:0}.notice-title>span:last-child{min-width:0;overflow-wrap:anywhere}.notice-title-marker{display:inline-block;flex:0 0 22px;width:22px;min-height:26px;text-align:center;font-size:1.2em;line-height:1.4}
+.title-marker-tolun,.title-marker-mam-l{flex-basis:36px;width:36px;height:28px;background:url('/testing/assets/bullets/tolun-ap.png') center/contain no-repeat}.title-marker-mam-l{background-image:url('/testing/assets/bullets/mam-l.png');transform:rotate(-90deg)}
+.notice-title-entry{display:flex;align-items:center;gap:10px}.notice-title-entry>input{min-width:0;flex:1;width:100%}.notice-title-entry>[data-title-marker-preview]{flex:0 0 38px}.notice-admin-list{display:grid;gap:0;margin-top:20px}.notice-admin-row{padding:18px 0;display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--line)}.notice-admin-row>div:first-child{min-width:0;flex:1}.notice-admin-row h3{margin:0 0 6px;font-size:17px}.notice-admin-row .row{flex-shrink:0}.notice-admin-row p{overflow-wrap:anywhere}
 .column-kicker{font-size:11px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;color:#6b725f;margin-bottom:5px}
 .priority-column h2{font-size:21px;margin:0 0 22px}
 .priority-column h3{font-size:17px;line-height:1.5;margin:0 0 12px;overflow-wrap:anywhere}
@@ -25,6 +29,7 @@
 .color-picker{padding:12px 14px;margin:12px 0 22px;max-width:660px}
 .color-picker legend{font-size:14px;font-weight:650;padding:0 5px}
 .color-swatches{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}
+.color-family{padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}.color-family>p{font-size:13px;font-weight:650;margin-bottom:9px}.color-default{display:flex;align-items:center;gap:10px}
 .color-swatch{width:30px;height:30px;min-height:30px;padding:0;border:1px solid #7b817780;border-radius:5px;color:white;text-shadow:0 1px 3px #000,0 -1px 3px #000;display:grid;place-items:center;font-size:20px}
 .color-swatch[aria-pressed=true]{outline:2px solid #43513b;outline-offset:2px}
 .swatch-default{background:linear-gradient(135deg,#fff 45%,#43513b 46%,#43513b 54%,#fff 55%)}
@@ -55,16 +60,15 @@
  .portal-main .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .portal-main .download-block{border-left:1px solid var(--line);border-top:0}
 }
-@media(max-width:700px){.priority-columns{grid-template-columns:1fr}.priority-column{padding:22px}.rich-toolbar{gap:5px}.rich-toolbar select{max-width:100%}.rich-editor{padding:14px;min-height:240px}.color-swatch{width:32px;height:32px}.editor-foot .small{font-size:12px}}
+@media(max-width:700px){.priority-columns{grid-template-columns:1fr}.priority-column{padding:22px}.rich-toolbar{gap:5px}.rich-toolbar select{max-width:100%}.rich-editor{padding:14px;min-height:240px}.color-swatch{width:32px;height:32px}.editor-foot .small{font-size:12px}.notice-admin-row{align-items:flex-start;flex-direction:column}}
 
-/* Named palette shared with the bounded document model. */
-.text-color-charcoal{color:#292e2b!important}.swatch-charcoal{background:#292e2b}
+/* Named palettes shared with the bounded document model. */
 .text-color-black{color:#111111!important}.swatch-black{background:#111111}
+.text-color-charcoal{color:#292e2b!important}.swatch-charcoal{background:#292e2b}
 .text-color-slate{color:#475569!important}.swatch-slate{background:#475569}
 .text-color-gray{color:#6b7280!important}.swatch-gray{background:#6b7280}
 .text-color-silver{color:#cbd5e1!important}.swatch-silver{background:#cbd5e1}
 .text-color-white{color:#ffffff!important}.swatch-white{background:#ffffff}
-.text-color-burgundy{color:#881337!important}.swatch-burgundy{background:#881337}
 .text-color-red{color:#dc2626!important}.swatch-red{background:#dc2626}
 .text-color-coral{color:#f97360!important}.swatch-coral{background:#f97360}
 .text-color-orange{color:#ea580c!important}.swatch-orange{background:#ea580c}
@@ -82,3 +86,28 @@
 .text-color-purple{color:#9333ea!important}.swatch-purple{background:#9333ea}
 .text-color-magenta{color:#c026d3!important}.swatch-magenta{background:#c026d3}
 .text-color-pink{color:#ec4899!important}.swatch-pink{background:#ec4899}
+.text-color-burgundy{color:#881337!important}.swatch-burgundy{background:#881337}
+.text-color-taupe{color:#8b7d6b!important}.swatch-taupe{background:#8b7d6b}
+.text-color-stone{color:#9c9589!important}.swatch-stone{background:#9c9589}
+.text-color-linen{color:#e6d5b8!important}.swatch-linen{background:#e6d5b8}
+.text-color-ivory{color:#fff8e7!important}.swatch-ivory{background:#fff8e7}
+.text-color-terracotta{color:#c65d3b!important}.swatch-terracotta{background:#c65d3b}
+.text-color-clay{color:#b66a50!important}.swatch-clay{background:#b66a50}
+.text-color-bark{color:#5c4033!important}.swatch-bark{background:#5c4033}
+.text-color-sienna{color:#a0522d!important}.swatch-sienna{background:#a0522d}
+.text-color-umber{color:#6f4e37!important}.swatch-umber{background:#6f4e37}
+.text-color-sand{color:#d4b483!important}.swatch-sand{background:#d4b483}
+.text-color-wheat{color:#c8ad7f!important}.swatch-wheat{background:#c8ad7f}
+.text-color-ochre{color:#b08d27!important}.swatch-ochre{background:#b08d27}
+.text-color-mustard{color:#9d8428!important}.swatch-mustard{background:#9d8428}
+.text-color-khaki{color:#a59b6b!important}.swatch-khaki{background:#a59b6b}
+.text-color-moss{color:#6b7b3e!important}.swatch-moss{background:#6b7b3e}
+.text-color-sage{color:#8a9a7b!important}.swatch-sage{background:#8a9a7b}
+.text-color-fern{color:#4f6f52!important}.swatch-fern{background:#4f6f52}
+.text-color-forest{color:#284b36!important}.swatch-forest{background:#284b36}
+.text-color-sea-glass{color:#7f9c96!important}.swatch-sea-glass{background:#7f9c96}
+.text-color-dusty-teal{color:#4f7776!important}.swatch-dusty-teal{background:#4f7776}
+.text-color-slate-blue{color:#607d8b!important}.swatch-slate-blue{background:#607d8b}
+.text-color-denim{color:#486b80!important}.swatch-denim{background:#486b80}
+.text-color-dusty-plum{color:#7d6477!important}.swatch-dusty-plum{background:#7d6477}
+.text-color-dusty-rose{color:#b17a7e!important}.swatch-dusty-rose{background:#b17a7e}

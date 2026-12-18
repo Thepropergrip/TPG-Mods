@@ -53,8 +53,8 @@
         <div class="resources"><button class="resource" id="open-kneeboards" disabled><strong>Kneeboard tools</strong><span>Compare, add, replace or download pages</span></button><button class="resource" disabled><strong>Owner’s manual</strong><span>Currently unavailable</span></button></div>
       </div>
       <aside class="priority-columns" aria-label="Testing and development priorities">
-        <section class="panel priority-column" id="priority-section" hidden><div class="column-kicker">Testing</div><h2>Priority Testing</h2><h3 id="priority-title"></h3><div class="rich-content" id="priority-text"></div><a class="textbtn" data-admin href="#content" data-open-notice="testing">Edit Priority Testing</a></section>
-        <section class="panel priority-column dev-column" id="dev-section" hidden><div class="column-kicker">Development</div><h2>Dev Priorities</h2><h3 id="dev-title"></h3><div class="rich-content" id="dev-text"></div><a class="textbtn" data-admin href="#content" data-open-notice="dev">Edit Dev Priorities</a></section>
+        <section class="priority-column-group" id="priority-section" hidden><header class="column-heading"><div class="column-kicker">Testing</div><h2>Priority Testing</h2></header><div class="priority-card-list" id="priority-cards"></div><a class="textbtn" data-admin href="#content" data-open-notice="testing">Add testing section</a></section>
+        <section class="priority-column-group" id="dev-section" hidden><header class="column-heading"><div class="column-kicker">Development</div><h2>Dev Priorities</h2></header><div class="priority-card-list" id="dev-cards"></div><a class="textbtn" data-admin href="#content" data-open-notice="dev">Add development section</a></section>
       </aside>
       </div>
     </section>
@@ -83,9 +83,8 @@
     <section id="mods-view" data-view hidden><div class="greeting"><div><div class="eyebrow">Administration</div><h1>Mods</h1><p>Create mods, manage availability and set download limits. Assign access from each tester’s Manage screen.</p></div><button id="new-mod" class="btn primary">Create mod</button></div><div id="mod-list" class="admin-list"></div></section>
     <section id="content-view" data-view hidden>
       <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Release content</h1><p>Manage Priority Testing, Dev Priorities and release notes for the selected mod. Draft releases are visible to administrators.</p></div><button class="btn" id="new-release">New draft release</button></div>
-      <section class="panel padded"><div class="row spread"><div><h2>Priority Testing</h2><p id="priority-admin-status"></p></div><div class="row"><button class="btn" id="priority-edit-button">Add Priority Testing</button><button class="btn" id="priority-delete-button" hidden>Remove Priority Testing</button></div></div>
-      <div id="priority-form" hidden></div></section>
-      <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><div class="row"><button class="btn" id="dev-edit-button">Add Dev Priorities</button><button class="btn" id="dev-delete-button" hidden>Remove Dev Priorities</button></div></div><div id="dev-form" hidden></div></section>
+      <section class="panel padded"><div class="row spread"><div><h2>Priority Testing</h2><p id="priority-admin-status"></p></div><button class="btn" id="priority-edit-button">Add testing section</button></div><div id="priority-admin-list" class="notice-admin-list"></div><div id="priority-form" hidden></div></section>
+      <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><button class="btn" id="dev-edit-button">Add development section</button></div><div id="dev-admin-list" class="notice-admin-list"></div><div id="dev-form" hidden></div></section>
       <div id="release-list" class="admin-list"></div>
     </section>
     <section id="history-view" data-view hidden>
