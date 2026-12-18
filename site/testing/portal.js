@@ -1,3 +1,4 @@
+import {altayHelp} from './altay-help.js';
 import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
@@ -71,6 +72,7 @@ async function loadPortal() {
   $("#mod-art").alt = altay ? "TPG Altay Tank in Turkish Woodland camouflage" : "TPG Raider Drone side profile";
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
+  $("#altay-help").hidden = !altay;
   $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
   $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
   $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : "Compare, add, replace or download pages";
@@ -356,6 +358,7 @@ $("#connect-drive").onclick = async () => {
   try { window.location.assign((await api("/drive/start", { method: "POST", body: {} })).url); }
   catch (error) { message(error.message, true); }
 };
+$("#altay-help").onclick=()=>{dialog("Help - Altay and AKKOR",altayHelp());wireHelpTopics($("#modal-body"),close);};
 $('#login-help').onclick=()=>{dialog('Help · Raider Updater',companionHelp());wireHelpTopics($('#modal-body'),close);showHelpTopic($('#modal-body'),'sign-in');};
 $(".close").onclick = close;
 document.addEventListener("click", event => {
