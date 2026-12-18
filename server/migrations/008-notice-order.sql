@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS portal_notice_order (mod_id TEXT NOT NULL REFERENCES portal_mods(id), kind TEXT NOT NULL CHECK(kind IN ('testing','dev')), ids_json TEXT NOT NULL, PRIMARY KEY(mod_id,kind));

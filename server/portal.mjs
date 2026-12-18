@@ -497,6 +497,14 @@ export async function handlePortal(request, env) {
     if (path === "/admin/accounts" && request.method === "POST") return await manageAccount(request, env, ctx);
     if (/^\/admin\/accounts\/[a-f0-9-]+$/.test(path) && request.method === "PUT") return await manageAccount(request, env, ctx, path.split("/").pop());
     if (path === "/admin/history" && request.method === "GET") return await history(url, db);
+    if(path==='/admin/notice-order'&&request.method==='PUT'){
+      const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider'),data=await body(request);
+      if(!['testing','dev'].includes(data.kind)||!Array.isArray(data.ids)||data.ids.some(id=>typeof id!=='string')||new Set(data.ids).size!==data.ids.length)reject(400,'Invalid section order');
+      const config=await readNotices(db,mod),cards=data.kind==='testing'?config.testingSections:config.devSections;
+      if(cards.length!==data.ids.length||cards.some(c=>!data.ids.includes(c.id)))reject(409,'Sections changed. Refresh before reordering.');
+      await db.batch([db.prepare('INSERT INTO portal_notice_order(mod_id,kind,ids_json) VALUES(?,?,?) ON CONFLICT(mod_id,kind) DO UPDATE SET ids_json=excluded.ids_json').bind(mod.id,data.kind,JSON.stringify(data.ids)),audit(db,ctx,'priority_reordered','settings',ctx.account,{modId:mod.id,kind:data.kind,ids:cards.map(c=>c.id)},{modId:mod.id,kind:data.kind,ids:data.ids})]);
+      return response({ok:true});
+    }
     const cardRoute=path.match(/^\/admin\/notice-cards(?:\/([a-z0-9-]+))?$/);
     if(cardRoute&&['POST','PUT','DELETE'].includes(request.method)){
       const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider'),id=cardRoute[1];

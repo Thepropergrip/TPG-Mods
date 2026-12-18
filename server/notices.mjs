@@ -8,13 +8,15 @@ export async function readNotices(db,mod) {
   const compatible=testing&&testing.title===mod.priority_title&&testing.body_text===mod.priority_text;
   const extra=(await db.prepare('SELECT * FROM portal_notice_cards WHERE mod_id=? ORDER BY sort_order,created_at,id').bind(mod.id).all()).results;
   const primaryTesting={id:'testing-main',kind:'testing',title:mod.priority_title,text:mod.priority_text,titleColor:compatible?testing.title_color:'',titleBullet:compatible?testing.title_bullet||'':'',document:compatible?decode(testing).document:plainDocument(mod.priority_text)};
+  const saved=(await db.prepare('SELECT * FROM portal_notice_order WHERE mod_id=?').bind(mod.id).all()).results;
+  const ordered=(kind,cards)=>{const ids=JSON.parse(saved.find(r=>r.kind===kind)?.ids_json||'[]'),rank=new Map(ids.map((id,i)=>[id,i]));return cards.sort((a,b)=>(rank.get(a.id)??ids.length)-(rank.get(b.id)??ids.length));};
   return {priorityTitle:mod.priority_title,priorityText:mod.priority_text,
     priorityTitleColor:compatible?testing.title_color:'',
     priorityTitleBullet:primaryTesting.titleBullet,
     priorityDocument:compatible?decode(testing).document:plainDocument(mod.priority_text),
     devPriorities:decode(dev),
-    testingSections:[...(mod.priority_title||mod.priority_text?[primaryTesting]:[]),...extra.filter(r=>r.kind==='testing').map(r=>({id:r.id,kind:r.kind,...decode(r)}))],
-    devSections:[...(dev?[{id:'dev-main',kind:'dev',...decode(dev)}]:[]),...extra.filter(r=>r.kind==='dev').map(r=>({id:r.id,kind:r.kind,...decode(r)}))]};
+    testingSections:ordered('testing',[...(mod.priority_title||mod.priority_text?[primaryTesting]:[]),...extra.filter(r=>r.kind==='testing').map(r=>({id:r.id,kind:r.kind,...decode(r)}))]),
+    devSections:ordered('dev',[...(dev?[{id:'dev-main',kind:'dev',...decode(dev)}]:[]),...extra.filter(r=>r.kind==='dev').map(r=>({id:r.id,kind:r.kind,...decode(r)}))])};
 }
 export function cleanNotice(data,kind) {
   const legacy=kind==='testing';

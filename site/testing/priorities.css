@@ -111,3 +111,5 @@
 .text-color-denim{color:#486b80!important}.swatch-denim{background:#486b80}
 .text-color-dusty-plum{color:#7d6477!important}.swatch-dusty-plum{background:#7d6477}
 .text-color-dusty-rose{color:#b17a7e!important}.swatch-dusty-rose{background:#b17a7e}
+
+.notice-drag-handle{flex:0 0 34px;align-self:stretch;border:1px solid var(--line);border-radius:5px;background:var(--soft);color:var(--accent);font-size:25px;cursor:grab;padding:4px;touch-action:none}.notice-drag-handle:active{cursor:grabbing}.notice-admin-row.dragging{opacity:.45}.notice-admin-row.drop-target{outline:2px solid var(--amber);outline-offset:2px;background:#fff8e8}.notice-admin-list.order-saving{pointer-events:none;opacity:.65}

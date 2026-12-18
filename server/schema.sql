@@ -154,3 +154,5 @@ CREATE INDEX IF NOT EXISTS portal_companion_expiry ON portal_companion_jobs(expi
 
 CREATE TABLE IF NOT EXISTS portal_helper_files(sha256 TEXT PRIMARY KEY,size INTEGER NOT NULL,parts INTEGER NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS portal_helper_parts(sha256 TEXT NOT NULL,part INTEGER NOT NULL,data_base64 TEXT NOT NULL,PRIMARY KEY(sha256,part));
+
+CREATE TABLE IF NOT EXISTS portal_notice_order (mod_id TEXT NOT NULL REFERENCES portal_mods(id), kind TEXT NOT NULL CHECK(kind IN ('testing','dev')), ids_json TEXT NOT NULL, PRIMARY KEY(mod_id,kind));

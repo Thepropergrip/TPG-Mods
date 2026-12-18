@@ -391,6 +391,21 @@ test('multiple testing and development sections preserve each other, support tit
  portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.devSections.length,3);assert.equal(portal.devSections[0].titleBullet,'tolun');assert.equal(portal.devSections[1].title,'Development one');
 });
 
+test('saved section order includes original cards and rejects tester, duplicate and stale orders',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ await f.call('/admin/priority','PUT',{priorityTitle:'Original',priorityText:'Preserved'},admin);
+ const added=await(await f.call('/admin/notice-cards','POST',{kind:'testing',title:'Second',text:'Separate'},admin)).json();
+ const ids=[added.card.id,'testing-main'];
+ assert.equal((await f.call('/admin/notice-order','PUT',{kind:'testing',ids},tester)).status,403);
+ assert.equal((await f.call('/admin/notice-order','PUT',{kind:'testing',ids:[ids[0],ids[0]]},admin)).status,400);
+ assert.equal((await f.call('/admin/notice-order','PUT',{kind:'testing',ids:[ids[0]]},admin)).status,409);
+ assert.equal((await f.call('/admin/notice-order','PUT',{kind:'dev',ids},admin)).status,409);
+ assert.equal((await f.call('/admin/notice-order','PUT',{kind:'testing',ids},admin)).status,200);
+ let portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.deepEqual(portal.testingSections.map(c=>c.id),ids);assert.equal(portal.priorityTitle,'Original');
+ await f.call('/admin/notice-cards','POST',{kind:'testing',title:'Third',text:'New'},admin);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.deepEqual(portal.testingSections.map(c=>c.title),['Second','Original','Third']);
+});
+
 test('Microsoft-cleared helper is available for new scoped jobs after owner-authorized reactivation',async()=>{
  const f=await helperFixture();
  const sha='2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8';

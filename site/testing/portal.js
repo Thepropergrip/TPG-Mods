@@ -95,7 +95,15 @@ function renderPriority(prefix,cards,kind){
 function renderNoticeAdmin(prefix,kind){
   const cards=noticeCards(config,kind);$('#'+prefix+'-admin-status').textContent=cards.length+' section'+(cards.length===1?'':'s')+' shown on this mod’s tester page.';
   $('#'+prefix+'-form').hidden=true;
-  $('#'+prefix+'-admin-list').innerHTML=cards.map(card=>'<article class="notice-admin-row"><div>'+noticeTitle(card)+'<p class="small">'+text(card.text?.slice(0,180)||'')+'</p></div><div class="row"><button class="textbtn" data-edit-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</button><button class="textbtn" data-remove-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Remove section</button></div></article>').join('');
+  $('#'+prefix+'-admin-list').innerHTML=cards.map(card=>'<article class="notice-admin-row" data-order-id="'+text(card.id)+'"><button type="button" class="notice-drag-handle" draggable="true" aria-label="Drag to reorder section" title="Drag to reorder">⠿</button><div>'+noticeTitle(card)+'<p class="small">'+text(card.text?.slice(0,180)||'')+'</p></div><div class="row"><button class="textbtn" data-edit-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</button><button class="textbtn" data-remove-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Remove section</button></div></article>').join('');
+  const list=$('#'+prefix+'-admin-list');let dragging;
+  list.ondragstart=event=>{const handle=event.target.closest('.notice-drag-handle');if(!handle)return;dragging=handle.closest('[data-order-id]');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',dragging.dataset.orderId);dragging.classList.add('dragging');};
+  list.ondragover=event=>{if(!dragging)return;event.preventDefault();event.dataTransfer.dropEffect='move';const target=event.target.closest('[data-order-id]');list.querySelectorAll('.drop-target').forEach(e=>e.classList.remove('drop-target'));if(target&&target!==dragging)target.classList.add('drop-target');};
+  list.ondrop=async event=>{if(!dragging)return;event.preventDefault();const target=event.target.closest('[data-order-id]'),source=dragging;dragging=null;list.querySelectorAll('.dragging,.drop-target').forEach(e=>e.classList.remove('dragging','drop-target'));if(!target||target===source)return;
+    const ids=cards.map(c=>c.id),from=ids.indexOf(source.dataset.orderId),to=ids.indexOf(target.dataset.orderId);ids.splice(from,1);ids.splice(to,0,source.dataset.orderId);
+    list.classList.add('order-saving');try{await api(modPath('/admin/notice-order'),{method:'PUT',body:{kind,ids}});await navigate();message('Section order saved.');}catch(error){message(error.message,true);}finally{list.classList.remove('order-saving');}
+  };
+  list.ondragend=()=>{dragging=null;list.querySelectorAll('.dragging,.drop-target').forEach(e=>e.classList.remove('dragging','drop-target'));};
 }
 async function navigate() {
   if (!account) return;
