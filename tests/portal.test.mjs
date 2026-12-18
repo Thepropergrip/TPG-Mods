@@ -331,6 +331,35 @@ test('admin can add, edit and remove per-mod Priority Testing without changing l
 });
 
 
+test('formatted testing and dev priorities are admin-only, isolated by mod, and preserve limits',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ const before=await(await f.call('/admin/settings','GET',undefined,admin)).json();
+ await f.db.prepare("INSERT INTO portal_mods(id,name) VALUES('other','Other mod')").run();
+ const doc={version:1,blocks:[{type:'p',runs:[{text:'Check this ',bold:true,color:'red'},{text:'carefully.',italic:true,underline:true}]},{type:'li',bullet:'tolun',level:0,runs:[{text:'First task'}]},{type:'li',bullet:'mam-l',level:0,runs:[{text:'Second task'}]}]};
+ const dev={title:'Current work',text:'',titleColor:'blue',document:doc};
+ assert.equal((await f.call('/admin/dev-priorities','PUT',dev,tester)).status,403);
+ assert.equal((await f.call('/admin/dev-priorities','DELETE',undefined,tester)).status,403);
+ assert.equal((await f.call('/admin/priority','PUT',{priorityTitle:'Focus',priorityDocument:doc,priorityTitleColor:'red'},tester)).status,403);
+ assert.equal((await f.call('/admin/dev-priorities','PUT',dev,admin)).status,200);
+ assert.equal((await f.call('/admin/priority','PUT',{priorityTitle:'Focus -J',priorityDocument:doc,priorityTitleColor:'burgundy'},admin)).status,200);
+ let portal=await(await f.call('/portal','GET',undefined,tester)).json();
+ assert.equal(portal.priorityTitle,'Focus -J');assert.equal(portal.priorityTitleColor,'burgundy');assert.deepEqual(portal.priorityDocument,doc);
+ assert.deepEqual(portal.devPriorities.document,doc);assert.equal(portal.devPriorities.titleColor,'blue');
+ const other=await(await f.call('/portal?mod=other','GET',undefined,admin)).json();assert.equal(other.devPriorities,null);assert.equal(other.priorityText,'');
+ for(const value of ['url(https://bad.test)','red;display:none','#ff0000','unknown'])assert.equal((await f.call('/admin/dev-priorities','PUT',{...dev,titleColor:value},admin)).status,400);
+ assert.equal((await f.call('/admin/dev-priorities','PUT',{...dev,document:{version:1,blocks:[{type:'iframe',runs:[]}]}},admin)).status,400);
+ assert.equal((await f.call('/admin/dev-priorities','PUT',{...dev,document:{version:1,blocks:[{type:'p',runs:[{text:'x'.repeat(6001)}]}]}},admin)).status,400);
+ const config=await(await f.call('/admin/settings','GET',undefined,admin)).json();
+ assert.equal((await f.call('/admin/settings','PUT',{limits:config.limits},admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.deepEqual(portal.priorityDocument,doc);assert.deepEqual(portal.devPriorities.document,doc);
+ assert.equal((await f.call('/admin/dev-priorities','DELETE',undefined,admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.devPriorities,null);assert.equal(portal.priorityTitle,'Focus -J');
+ assert.equal((await f.call('/admin/priority','DELETE',undefined,admin)).status,200);
+ portal=await(await f.call('/portal','GET',undefined,tester)).json();assert.equal(portal.priorityTitle,'');assert.equal(portal.priorityTitleColor,'');
+ assert.deepEqual((await(await f.call('/admin/settings','GET',undefined,admin)).json()).limits,before.limits);
+ const audit=(await f.db.prepare("SELECT action FROM portal_audit WHERE action LIKE 'dev_priority_%'").all()).results;assert.deepEqual(audit.map(r=>r.action),['dev_priority_created','dev_priority_deleted']);
+});
+
 test('Microsoft-cleared helper is available for new scoped jobs after owner-authorized reactivation',async()=>{
  const f=await helperFixture();
  const sha='2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8';

@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Mod Testing Portal · TPG Mods</title>
   <link rel="stylesheet" href="/testing/portal.css">
+  <link rel="stylesheet" href="/testing/priorities.css">
   <script type="module" src="/testing/portal.js"></script>
 </head>
 <body>
@@ -38,7 +39,8 @@
     </section>
     <section id="portal-view" data-view hidden>
       <div class="greeting"><div><div class="eyebrow">Mod Testing Portal</div><h1>Welcome back, <span id="welcome-name"></span>.</h1><p>Latest build, updater and release notes for your selected mod.</p></div></div>
-      <div class="stack">
+      <div class="portal-layout">
+      <div class="stack portal-main">
         <section class="panel hero">
           <div class="hero-copy"><div class="row spread"><span class="eyebrow">Current test build</span><span class="tag" id="variant">Standard</span></div><h2 id="mod-name">TPG Raider Drone</h2><p id="latest-version">Release files are being prepared.</p><img class="hero-art" id="mod-art" src="/testing/assets/raider.png" alt="TPG Raider Drone side profile"></div>
           <div class="download-block">
@@ -49,7 +51,11 @@
             <section class="latest-notes"><div class="row spread"><h3>Latest release notes</h3><span class="small" id="notes-version"></span></div><div id="latest-notes"></div><p id="notes-empty" class="small">Release notes have not been published yet.</p><button class="textbtn" id="all-notes">View all release notes</button></section>
         </section>
         <div class="resources"><button class="resource" id="open-kneeboards" disabled><strong>Kneeboard tools</strong><span>Compare, add, replace or download pages</span></button><button class="resource" disabled><strong>Owner’s manual</strong><span>Currently unavailable</span></button></div>
-        <section class="panel test-prompt" id="priority-section" hidden><h3>Priority Testing</h3><h4 id="priority-title"></h4><p id="priority-text"></p><a class="btn" data-admin href="#content">Edit Priority Testing</a></section>
+      </div>
+      <aside class="priority-columns" aria-label="Testing and development priorities">
+        <section class="panel priority-column" id="priority-section" hidden><div class="column-kicker">Testing</div><h2>Priority Testing</h2><h3 id="priority-title"></h3><div class="rich-content" id="priority-text"></div><a class="textbtn" data-admin href="#content" data-open-notice="testing">Edit Priority Testing</a></section>
+        <section class="panel priority-column dev-column" id="dev-section" hidden><div class="column-kicker">Development</div><h2>Dev Priorities</h2><h3 id="dev-title"></h3><div class="rich-content" id="dev-text"></div><a class="textbtn" data-admin href="#content" data-open-notice="dev">Edit Dev Priorities</a></section>
+      </aside>
       </div>
     </section>
     <section id="testers-view" data-view hidden>
@@ -76,13 +82,10 @@
     </section>
     <section id="mods-view" data-view hidden><div class="greeting"><div><div class="eyebrow">Administration</div><h1>Mods</h1><p>Create mods, manage availability and set download limits. Assign access from each tester’s Manage screen.</p></div><button id="new-mod" class="btn primary">Create mod</button></div><div id="mod-list" class="admin-list"></div></section>
     <section id="content-view" data-view hidden>
-      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Release content</h1><p>Manage release notes and Priority Testing. Draft releases are visible to administrators.</p></div><button class="btn" id="new-release">New draft release</button></div>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Release content</h1><p>Manage Priority Testing, Dev Priorities and release notes for the selected mod. Draft releases are visible to administrators.</p></div><button class="btn" id="new-release">New draft release</button></div>
       <section class="panel padded"><div class="row spread"><div><h2>Priority Testing</h2><p id="priority-admin-status"></p></div><div class="row"><button class="btn" id="priority-edit-button">Add Priority Testing</button><button class="btn" id="priority-delete-button" hidden>Remove Priority Testing</button></div></div>
-      <form id="priority-form" hidden>
-        <h2>Priority Testing</h2><div class="field"><label for="priority-edit-title">Testing focus</label><input id="priority-edit-title" maxlength="160"></div>
-        <div class="field"><label for="priority-edit-text">Instructions</label><textarea id="priority-edit-text" rows="5" maxlength="6000"></textarea></div>
-        <button class="btn primary">Save Priority Testing</button>
-      </form></section>
+      <div id="priority-form" hidden></div></section>
+      <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><div class="row"><button class="btn" id="dev-edit-button">Add Dev Priorities</button><button class="btn" id="dev-delete-button" hidden>Remove Dev Priorities</button></div></div><div id="dev-form" hidden></div></section>
       <div id="release-list" class="admin-list"></div>
     </section>
     <section id="history-view" data-view hidden>

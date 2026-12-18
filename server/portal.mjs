@@ -1,6 +1,7 @@
 import {portalHelper} from './helper-files.mjs';
 import {availableArtifacts} from './helper-security.mjs';
 import { companionRoute } from './companion.mjs';
+import {readNotices,cleanNotice,noticeWrite} from './notices.mjs';
 const ROOT = "/testing/api";
 const COOKIE = "__Host-tpg_session";
 const SESSION_MS = 3 * 86400000;
@@ -134,7 +135,7 @@ async function requireMod(db, account, id) {
 }
 async function settings(db, mod) {
   const row = await db.prepare("SELECT * FROM portal_settings WHERE id=1").first();
-  return { limits: JSON.parse(row.limits_json), priorityTitle: mod?.priority_title ?? row.priority_title, priorityText: mod?.priority_text ?? row.priority_text };
+  return { limits: JSON.parse(row.limits_json), ...(mod?await readNotices(db,mod):{priorityTitle:row.priority_title,priorityText:row.priority_text}) };
 }
 function limit(value) {
   if (value === null || value === "" || value === undefined) return null;
@@ -423,7 +424,8 @@ export async function handlePortal(request, env) {
       const mod = await requireMod(db, ctx.account, url.searchParams.get("mod") || "raider");
       const releases = await db.prepare("SELECT * FROM portal_releases WHERE mod_id=? AND status='published' ORDER BY published_at DESC").bind(mod.id).all();
       const config = await settings(db, mod);
-      return response({ mod: { id: mod.id, name: mod.name }, releases: releases.results.map(publicRelease), priorityTitle: config.priorityTitle, priorityText: config.priorityText });
+      const {limits,...notices}=config;
+      return response({ mod: { id: mod.id, name: mod.name }, releases: releases.results.map(publicRelease), ...notices });
     }
     if (path === "/downloads/request" && request.method === "POST") return await requestDownload(request, env, ctx);
     if (path === "/updater/report" && request.method === "POST") {
@@ -495,16 +497,18 @@ export async function handlePortal(request, env) {
     if (path === "/admin/accounts" && request.method === "POST") return await manageAccount(request, env, ctx);
     if (/^\/admin\/accounts\/[a-f0-9-]+$/.test(path) && request.method === "PUT") return await manageAccount(request, env, ctx, path.split("/").pop());
     if (path === "/admin/history" && request.method === "GET") return await history(url, db);
-    if(path==='/admin/priority'&&['PUT','DELETE'].includes(request.method)){
+    if(['/admin/priority','/admin/dev-priorities'].includes(path)&&['PUT','DELETE'].includes(request.method)){
       const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider');
-      const current={priorityTitle:mod.priority_title,priorityText:mod.priority_text};
-      const data=request.method==='DELETE'?{priorityTitle:'',priorityText:''}:await body(request);
-      if(typeof data.priorityTitle!=='string'||data.priorityTitle.length>160||typeof data.priorityText!=='string'||data.priorityText.length>6000)reject(400,'Invalid Priority Testing content');
-      const next={priorityTitle:data.priorityTitle.trim(),priorityText:data.priorityText.trim()};
-      if(request.method!=='DELETE'&&!next.priorityTitle&&!next.priorityText)reject(400,'Add a testing focus or instructions');
-      const action=request.method==='DELETE'?'priority_deleted':current.priorityTitle||current.priorityText?'priority_updated':'priority_created';
-      await db.batch([db.prepare('UPDATE portal_mods SET priority_title=?,priority_text=? WHERE id=?').bind(next.priorityTitle,next.priorityText,mod.id),audit(db,ctx,action,'settings',ctx.account,{modId:mod.id,...current},{modId:mod.id,...next})]);
-      return response(next);
+      const kind=path==='/admin/priority'?'testing':'dev',config=await readNotices(db,mod);
+      const current=kind==='testing'?{title:config.priorityTitle,text:config.priorityText,titleColor:config.priorityTitleColor,document:config.priorityDocument}:config.devPriorities;
+      const deleted=request.method==='DELETE';let next=null;
+      if(!deleted){try{next=cleanNotice(await body(request,64000),kind);}catch(error){reject(400,error.message);}}
+      const statements=[deleted?db.prepare('DELETE FROM portal_notices WHERE mod_id=? AND kind=?').bind(mod.id,kind):noticeWrite(db,mod.id,kind,next)];
+      if(kind==='testing')statements.push(db.prepare('UPDATE portal_mods SET priority_title=?,priority_text=? WHERE id=?').bind(next?.title||'',next?.text||'',mod.id));
+      const action=(kind==='testing'?'priority_':'dev_priority_')+(deleted?'deleted':current?.title||current?.text?'updated':'created');
+      statements.push(audit(db,ctx,action,'settings',ctx.account,{modId:mod.id,...current},{modId:mod.id,...next}));
+      await db.batch(statements);
+      return response(kind==='testing'?{priorityTitle:next?.title||'',priorityText:next?.text||'',priorityTitleColor:next?.titleColor||'',priorityDocument:next?.document||null}:next||{deleted:true});
     }
     if (path === "/admin/settings" && request.method === "GET") return response(await settings(db, await requireMod(db, ctx.account, url.searchParams.get("mod") || "raider")));
     if (path === "/admin/settings" && request.method === "PUT") {

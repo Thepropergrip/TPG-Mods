@@ -37,7 +37,7 @@ for(const name of portalAssets.filter(n=>n.endsWith('.js'))){
  const source=await readFile(at('site/testing',name),'utf8');
  await writeFile(at('dist/testing',name),source.replace(/(from\s+['"])(\.\/[^'"]+\.js)(['"])/g,'$1$2?build='+portalBuild+'$3'));
 }
-await writeFile(at('dist/testing/index.html'),(await readFile(at('site/testing/index.html'),'utf8')).replace(/(\/testing\/portal\.(?:js|css))(["'])/g,'$1?build='+portalBuild+'$2'));
+await writeFile(at('dist/testing/index.html'),(await readFile(at('site/testing/index.html'),'utf8')).replace(/(\/testing\/(?:portal\.(?:js|css)|priorities\.css))(["'])/g,'$1?build='+portalBuild+'$2'));
 await writeFile(at('dist/404.html'), withFooter(await readFile(at('dist/404.html'), 'utf8')));
 const config = await project();
 if (!config.launchReady) {

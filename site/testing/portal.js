@@ -2,11 +2,14 @@ import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
 import { releaseNotesHTML,noteEditorHTML } from './release-notes.js';
+import {documentHTML,plainDocument} from './priority-content.js';
+import {mountPriorityEditor} from './priority-editor.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
 let mods = [], adminMods = [], modId = "raider";
 let updaterUI;
+let pendingNotice;
 const modPath = path => path + "?mod=" + encodeURIComponent(modId);
 async function refreshMods() {
   mods = (await api("/mods")).mods;
@@ -57,7 +60,8 @@ function dialog(title, html) {
 }
 function close() { if (!updaterUI?.busy) { updaterUI?.dispose?.();$("#modal").close(); updaterUI = null; } }
 async function loadPortal() {
-  if (!modId) { $("#portal-view .stack").hidden = true; return; }
+  if (!modId) { $("#portal-view .portal-layout").hidden = true; return; }
+  $("#portal-view .portal-layout").hidden = false;
   $("#portal-view .stack").hidden = false;
   portal = await api(modPath("/portal"));
   $("#mod-name").textContent = portal.mod.name;
@@ -76,14 +80,22 @@ async function loadPortal() {
   $("#open-updater").disabled = !helperAvailable;
   $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.";
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
-  $("#priority-section").hidden=!(portal.priorityTitle?.trim()||portal.priorityText?.trim());
-  $("#priority-title").textContent = portal.priorityTitle;
-  $("#priority-text").textContent = portal.priorityText || "Priority testing instructions have not been posted yet.";
+  renderPriority('priority',{title:portal.priorityTitle,text:portal.priorityText,titleColor:portal.priorityTitleColor,document:portal.priorityDocument},'testing');
+  renderPriority('dev',portal.devPriorities,'dev');
+}
+function renderPriority(prefix,value,kind){
+  const exists=!!(value?.title?.trim()||value?.text?.trim());
+  $('#'+prefix+'-section').hidden=!exists&&account.role!=='admin';
+  const title=$('#'+prefix+'-title');title.textContent=value?.title||'';
+  title.className=value?.titleColor?'text-color-'+value.titleColor:'';
+  $('#'+prefix+'-text').innerHTML=exists?documentHTML(value?.document??plainDocument(value?.text||'')):'<p class="small">'+(kind==='testing'?'No testing instructions posted.':'No development notes posted.')+'</p>';
+  $('[data-open-notice="'+kind+'"]').textContent=(exists?'Edit ':'Add ')+(kind==='testing'?'Priority Testing':'Dev Priorities');
 }
 async function navigate() {
   if (!account) return;
   message("");
   const page = location.hash.slice(1) || "portal";
+  $('#main').classList.toggle('portal-wide',page==='portal');
   const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "history", "integration"] : [])];
   if (!allowed.includes(page)) { location.hash = "portal"; return; }
   $$("[data-view]").forEach(e => { e.hidden = e.id !== page + "-view"; });
@@ -102,14 +114,16 @@ async function navigate() {
       if (page === "settings") await loadLoginLimits();
       config = await api(modPath("/admin/settings"));
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
-      $("#priority-edit-title").value = config.priorityTitle;
-      $("#priority-edit-text").value = config.priorityText;
       if (page === "content") {
         const exists=!!(config.priorityTitle?.trim()||config.priorityText?.trim());
         $('#priority-admin-status').textContent=exists?'Shown on this mod’s tester page.':'Not shown on the tester page.';
         $('#priority-edit-button').textContent=exists?'Edit Priority Testing':'Add Priority Testing';$('#priority-delete-button').hidden=!exists;$('#priority-form').hidden=true;
+        const devExists=!!(config.devPriorities?.title||config.devPriorities?.text);
+        $('#dev-admin-status').textContent=devExists?'Shown on this mod’s tester page.':'Not shown on the tester page.';
+        $('#dev-edit-button').textContent=devExists?'Edit Dev Priorities':'Add Dev Priorities';$('#dev-delete-button').hidden=!devExists;$('#dev-form').hidden=true;
         releases = (await api(modPath("/admin/releases"))).releases;
         $("#release-list").innerHTML = releases.map(r => '<article class="panel padded"><div class="row spread"><div><h2>' + text(r.version) + '</h2><span class="tag">' + text(r.status) + '</span></div><button class="btn" data-edit-release="' + r.id + '">Edit release</button></div></article>').join("") || '<p class="notice">No releases have been created.</p>';
+        if(pendingNotice){const kind=pendingNotice;pendingNotice=null;openPriorityEditor(kind);}
       }
     }
     if (page === "history") await loadHistory();
@@ -212,7 +226,7 @@ const actions = {
   session_expired: "Session expired", sessions_revoked: "Sessions revoked", session_revoked: "Session revoked",
   tester_created: "Tester created", tester_updated: "Tester updated", tester_active: "Tester activated",
   tester_suspended: "Tester suspended", tester_revoked: "Tester revoked", code_changed: "Code changed",
-  download_failed: "Download failed", download_authorized: "Download authorized", priority_created:"Priority Testing added",priority_updated:"Priority Testing edited",priority_deleted:"Priority Testing removed",settings_updated: "Settings updated",
+  download_failed: "Download failed", download_authorized: "Download authorized", priority_created:"Priority Testing added",priority_updated:"Priority Testing edited",priority_deleted:"Priority Testing removed", dev_priority_created:"Dev Priorities added",dev_priority_updated:"Dev Priorities edited",dev_priority_deleted:"Dev Priorities removed",settings_updated: "Settings updated",
   release_draft: "Draft release saved", release_published: "Release published", release_withdrawn: "Release withdrawn",
   helper_closed: "Updater window closed",
   drive_connected: "Google Drive connected", drive_oauth_configured: "Google OAuth settings saved",
@@ -289,13 +303,19 @@ $("#settings-form").onsubmit = async event => {
     await saveSettings({ limits });
   } catch (error) { message(error.message, true); }
 };
-$('#priority-edit-button').onclick=()=>{$('#priority-form').hidden=false;$('#priority-edit-title').focus();};
+function openPriorityEditor(kind){
+  const testing=kind==='testing',prefix=testing?'priority':'dev',label=testing?'Priority Testing':'Dev Priorities';
+  const value=testing?{title:config.priorityTitle,text:config.priorityText,titleColor:config.priorityTitleColor,document:config.priorityDocument}:config.devPriorities||{};
+  mountPriorityEditor($('#'+prefix+'-form'),value,{label,onSave:async next=>{
+    await api(modPath(testing?'/admin/priority':'/admin/dev-priorities'),{method:'PUT',body:testing?{priorityTitle:next.title,priorityText:next.text,priorityTitleColor:next.titleColor,priorityDocument:next.document}:next});
+    await navigate();message(label+' saved.');
+  }});
+}
+$$('[data-open-notice]').forEach(link=>link.onclick=()=>{pendingNotice=link.dataset.openNotice;});
+$('#priority-edit-button').onclick=()=>openPriorityEditor('testing');
+$('#dev-edit-button').onclick=()=>openPriorityEditor('dev');
 $('#priority-delete-button').onclick=async()=>{if(!confirm('Remove Priority Testing from this mod’s tester page?'))return;try{await api(modPath('/admin/priority'),{method:'DELETE'});await navigate();message('Priority Testing removed.');}catch(error){message(error.message,true);}};
-$("#priority-form").onsubmit = async event => {
-  event.preventDefault();
-  try { await api(modPath("/admin/priority"),{method:"PUT",body:{priorityTitle:$("#priority-edit-title").value,priorityText:$("#priority-edit-text").value}});await navigate();message("Priority Testing saved."); }
-  catch (error) { message(error.message, true); }
-};
+$('#dev-delete-button').onclick=async()=>{if(!confirm('Remove Dev Priorities from this mod’s tester page?'))return;try{await api(modPath('/admin/dev-priorities'),{method:'DELETE'});await navigate();message('Dev Priorities removed.');}catch(error){message(error.message,true);}};
 $("#history-form").onsubmit = async event => { event.preventDefault(); historyOffset = 0; try { await loadHistory(); } catch (e) { message(e.message, true); } };
 $("#history-form").onreset = () => { historyOffset = 0; setTimeout(() => loadHistory().catch(e => message(e.message, true)), 0); };
 $("#history-prev").onclick = async () => { historyOffset = Math.max(0, historyOffset - 50); await loadHistory(); };
