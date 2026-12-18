@@ -1,4 +1,15 @@
 @charset "UTF-8";
+/* Compact analysis badge: 70% of the supplied mockup's dimensions. */
+.ms-analysis-badge{display:flex;align-items:center;gap:12px;padding:13px 17px;border:1px solid #dedfe2;border-radius:3px;background:#fff;color:#333;text-align:left;cursor:pointer;font:inherit;flex-shrink:0}
+.ms-analysis-mark{width:30px;height:30px;display:grid;grid-template-columns:1fr 1fr;gap:2px;flex-shrink:0}
+.ms-analysis-mark i:nth-child(1){background:#f25022}.ms-analysis-mark i:nth-child(2){background:#7fba00}.ms-analysis-mark i:nth-child(3){background:#00a4ef}.ms-analysis-mark i:nth-child(4){background:#ffb900}
+.ms-analysis-copy{display:grid;gap:3px;line-height:1.25;white-space:nowrap}
+.ms-analysis-copy strong{font-family:"Segoe UI",Arial,sans-serif;font-size:14px;font-weight:500}.ms-analysis-copy>span{font-family:"Segoe UI",Arial,sans-serif;font-size:11.2px;color:#666}
+.ms-analysis-popup{position:fixed;inset:auto;margin:0;z-index:20;width:min(1175px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:38px 14px 14px;background:#fff;color:#333;border:1px solid #dedfe2;border-radius:5px;box-shadow:0 12px 42px #0003;overflow:auto}
+.ms-analysis-image{overflow:auto}.ms-analysis-popup img{display:block;width:100%;height:auto;max-height:calc(100dvh - 90px);object-fit:contain}
+.ms-analysis-close{position:absolute;right:8px;top:6px;width:30px;height:28px;border:0;border-radius:3px;background:transparent;color:#555;font-size:24px;line-height:1;cursor:pointer}.ms-analysis-close:hover{background:#f0f0f0}
+.helper-heading>.process-label{white-space:nowrap}.helper-requirement{line-height:1.6}
+@media(max-width:560px){.helper-heading .ms-analysis-badge{margin-inline:auto}.ms-analysis-popup img{min-width:760px;max-height:none}}
 :root{color-scheme:light;--bg:#f8f7f3;--panel:#fff;--ink:#292e2b;--muted:#5d655f;--line:#dcded7;--soft:#eff1eb;--accent:#43513b;--amber:#f5ab35;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55}
