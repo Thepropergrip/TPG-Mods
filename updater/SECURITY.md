@@ -38,3 +38,7 @@ Completion UI: the worker reports current/repair-needed/failed outcomes accurate
 ## Withdrawn helper — December 17, 2026
 
 SHA-256 `2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8` is withheld after browser/Defender Trojan:Win32/Wacatac.B!ml detections. Earlier local scan and HTTP-integrity checks did not establish clearance. Production artifact references were removed; source also blocks this exact hash in metadata, new/existing jobs and binary delivery, even if old references are accidentally restored. The sample is retained privately for owner-approved Microsoft review. No exclusions, warning bypass, or antivirus changes. Do not run release:prepare while .local/helper-security-hold.json is active. Native Help source changes in this commit are not a published replacement binary.
+
+## Cleared build reactivation
+
+Microsoft case ed556c0b-954b-43ac-9096-67b020a56736 determines the exact 289792-byte build above is Not malware and states the detection was removed. A fresh Defender 1.467.51.0 scan of identical D1 bytes also found no threats. The owner explicitly authorized reactivation for the existing administrator and one tester. Remove only this build from the withdrawal registry; restore its original artifact references through the audited admin API. Do not rebuild the executable or treat a new checksum as inheriting Microsoft clearance. The native Help source changes after this binary remain pending a later build; current portal Help includes the pinned close control.

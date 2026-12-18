@@ -1,6 +1,8 @@
-// Withdrawn builds cannot be restored by accidentally re-saving old metadata.
-// Keep the exact sample for vendor review; do not redistribute it to testers.
-const withheld = new Set(['2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8']);
+// Future withdrawn builds stay blocked even if old metadata is restored.
+// Microsoft cleared the previously withheld build in case
+// ed556c0b-954b-43ac-9096-67b020a56736. The owner authorized its reactivation.
+// The executable is unchanged; a rebuild does not inherit that determination.
+const withheld = new Set();
 export const helperWithheld = sha256 => withheld.has(String(sha256 || '').toLowerCase());
 export function availableArtifacts(json) {
  const files=JSON.parse(json);

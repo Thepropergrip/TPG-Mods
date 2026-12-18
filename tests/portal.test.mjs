@@ -330,21 +330,17 @@ test('admin can add, edit and remove per-mod Priority Testing without changing l
 });
 
 
-test('withdrawn helper stays blocked if old release metadata is accidentally restored',async()=>{
+test('Microsoft-cleared helper is available for new scoped jobs after owner-authorized reactivation',async()=>{
  const f=await helperFixture();
  const sha='2d4f4263708f3aaa2f2f90efa471867bee57f10b0b138421981154b94e94cca8';
  const release=await f.db.prepare('SELECT * FROM portal_releases WHERE id=?').bind('helper-release').first();
  const files=JSON.parse(release.artifacts_json);files.updater.sha256=sha;
  const json=JSON.stringify(files);await f.db.prepare('UPDATE portal_releases SET artifacts_json=? WHERE id=?').bind(json,release.id).run();
- // Emulate an old job matching the restored metadata, not just a stamp mismatch.
- await f.db.prepare('UPDATE portal_companion_jobs SET release_stamp=? WHERE id=?').bind(JSON.stringify([release.id,release.version,release.variant,json]),f.job.id).run();
- assert.equal((await f.call('/companion/jobs','POST',{modId:'raider',mode:'mod'},f.tester)).status,409);
+ // Re-activation does not resurrect a job paired to old release metadata.
  assert.equal((await f.call('/companion/agent/redeem','POST',{ticket:f.ticket,protocol:2,helperHash:sha})).status,409);
+ const start=await f.call('/companion/jobs','POST',{modId:'raider',mode:'mod'},f.tester);assert.equal(start.status,200);
+ const job=await start.json(),ticket=new URL(job.launch).searchParams.get('ticket');
+ assert.equal((await f.call('/companion/agent/redeem','POST',{ticket,protocol:2,helperHash:sha})).status,200);
  const portal=await(await f.call('/portal?mod=raider','GET',undefined,f.tester)).json();
- assert.equal(portal.releases[0].available.updater,undefined);assert.equal(portal.releases[0].available.update,undefined);assert.equal(portal.releases[0].available.kneeboard,true);
- const granted=await(await f.call('/downloads/request','POST',{kind:'updater',modId:'raider'},f.tester)).json();
- const download=await f.call(granted.url.replace('/testing/api',''),'GET',undefined,f.tester);
- assert.equal(download.status,502);assert.equal((await download.json()).error,'Download Failed');
- const events=await f.db.prepare("SELECT * FROM portal_audit WHERE action='download_failed'").all();
- assert.ok(events.results.some(row=>row.reason.includes('Updater withheld')));
+ assert.equal(portal.releases[0].available.updater,true);assert.equal(portal.releases[0].available.update,true);assert.equal(portal.releases[0].available.kneeboard,true);
 });
