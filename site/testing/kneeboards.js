@@ -1,3 +1,4 @@
+import {companionHelp,wireHelpTopics,showHelpTopic} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { verifyManifest } from './updater-engine.js';
 import { selectedZip,browserDownload } from './zip-download.js';
@@ -6,7 +7,12 @@ export function mountKneeboards(container,{api,modId,modName,releases=[],helperA
  container.innerHTML='<div data-kb-helper></div><section class="process-panel regular-downloads"><p class="process-label">Regular downloads</p><h3>Download kneeboards for manual use</h3><p>These options save files through your browser. They do not change your Raider installation.</p><section><h4>Complete kneeboard folder</h4><p>The latest complete folder as a ZIP.</p><button class="btn" data-kb-full>Download whole folder (.zip)</button></section><section><h4>Choose individual pages</h4><p>Select the pages you want to download.</p><div data-kb-options></div><button class="btn" data-kb-selected disabled>Download selected files</button></section><p data-kb-status class="small" role="status">Loading available pages...</p></section>';
  const helperRoot=container.querySelector('[data-kb-helper]');
  const helper=helperAvailable?mountCompanion(helperRoot,{api,modId,mode:'kneeboard',releases,onClose}):{busy:false,dispose(){}};
- if(!helperAvailable)helperRoot.innerHTML='<section class="process-panel"><p class="process-label">Automatic install</p><h3>Automatic kneeboard checks are temporarily unavailable</h3><p>Use the regular downloads below to save the complete folder or individual pages.</p></section>';
+ if(!helperAvailable){
+  helperRoot.innerHTML='<section class="process-panel"><div class="helper-heading"><p class="process-label">Automatic install</p><button class="btn secondary" data-kb-help aria-expanded="false">Help &middot; step by step</button></div><section data-kb-help-panel hidden>'+companionHelp('kneeboard')+'</section><h3>Automatic kneeboard checks are temporarily unavailable</h3><p>Use the regular downloads below to save the complete folder or individual pages.</p></section>';
+  const panel=helperRoot.querySelector('[data-kb-help-panel]'),button=helperRoot.querySelector('[data-kb-help]');
+  button.onclick=()=>{panel.hidden=false;button.setAttribute('aria-expanded','true');showHelpTopic(panel,'kneeboard');};
+  wireHelpTopics(panel,()=>{panel.hidden=true;button.setAttribute('aria-expanded','false');});
+ }
  let manifest,grant,downloading=false;
  const state={get busy(){return helper.busy||downloading;},dispose(){helper.dispose();}};
  const $=s=>container.querySelector(s),tell=t=>{$('[data-kb-status]').textContent=t;};
