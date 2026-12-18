@@ -469,7 +469,7 @@ test('issue tracker saves edits, server actor identity, quick notes, audit histo
 });
 test('issue tracker combined and mod scope, filtering, date summaries, keyword AND and tags',async()=>{
  const f=await fixture(),admin=await f.signIn(ADMIN);await f.db.prepare("INSERT INTO portal_mods(id,name) VALUES('altay','Altay')").run();
- for(const extra of [{title:'Radar timing',due_date:'2020-01-01',severity:'Critical'},{title:'Armor roadmap',mod_id:'altay',type:'Feature',status:'Roadmap',category:'Armor',tags:['future']},{title:'Portal theme',mod_id:null,type:'Improvement',status:'Done',category:'Portal',tags:['ui']}])assert.equal((await f.call('/admin/issues','POST',issueData(extra),admin)).status,201);
+ for(const extra of [{title:'Radar timing',due_date:'2020-01-01',severity:'Critical'},{title:'Armor roadmap',mod_id:'altay',type:'Feature',status:'Roadmap',category:'Armor',tags:['future']},{title:'Portal theme',mod_id:null,type:'Improvement',status:'Completed',category:'Portal',tags:['ui']}])assert.equal((await f.call('/admin/issues','POST',issueData(extra),admin)).status,201);
  const get=async q=>(await(await f.call('/admin/issues'+q,'GET',undefined,admin)).json());
  assert.equal((await get('')).total,3);assert.equal((await get('?mod=raider')).total,1);assert.equal((await get('?mod=altay')).summary.roadmap,1);assert.equal((await get('?mod=general')).total,1);
  assert.equal((await get('?dates=overdue')).total,1);assert.equal((await get('?status=Roadmap&type=Feature&category=Armor&tag=future')).total,1);
@@ -503,7 +503,7 @@ test('issue bulk edits selected items atomically, keeps other fields and rejects
 });
 test('release note imports are completed, mod-scoped, correctly dated and deduplicated',async()=>{
  const f=await fixture(),admin=await f.signIn(ADMIN);await f.db.prepare("INSERT INTO portal_releases(id,mod_id,version,variant,status,notes_json,artifacts_json,published_at,created_at) VALUES('import-release','raider','0.1','Standard','published',?,'{}','2026-12-17T17:00:00Z','2026-12-17T17:00:00Z')").bind(JSON.stringify([{title:'Radio tuning',text:'Fixed intermittent failures.'},{title:'Documentation',text:'Updated manual.'}])).run();
- const r=await f.call('/admin/issues/import-releases','POST',{releaseIds:['import-release']},admin);assert.equal(r.status,200);const imported=await r.json();assert.equal(imported.imported,2);assert(imported.items.every(i=>i.status==='Done'&&i.completed_at==='2026-12-17T17:00:00Z'&&i.due_date===null&&i.expected_date===null));assert.equal(imported.items[0].type,'Bug');assert.equal((await(await f.call('/admin/issues/import-releases','POST',{releaseIds:['import-release']},admin)).json()).imported,0);
+ const r=await f.call('/admin/issues/import-releases','POST',{releaseIds:['import-release']},admin);assert.equal(r.status,200);const imported=await r.json();assert.equal(imported.imported,2);assert(imported.items.every(i=>i.status==='Completed'&&i.completed_at==='2026-12-17T17:00:00Z'&&i.due_date===null&&i.expected_date===null));assert.equal(imported.items[0].type,'Bug');assert.equal((await(await f.call('/admin/issues/import-releases','POST',{releaseIds:['import-release']},admin)).json()).imported,0);
 });
 test('history action options reflect recorded transactions and exact-action filtering still works',async()=>{
  const f=await fixture(),admin=await f.signIn(ADMIN);let before=await(await f.call('/admin/history','GET',undefined,admin)).json();assert(before.actionOptions.includes('login_succeeded'));
@@ -518,4 +518,14 @@ test('exports contain all filtered pages and bulk delete preserves restorable hi
  assert.equal((await(await f.call('/admin/issues?type=Bug&export=1','GET',undefined,admin)).json()).total,0);assert.equal((await(await f.call('/admin/issues?trash=1&export=1','GET',undefined,admin)).json()).total,52);
  const auditValues=Array.from({length:55},(_,n)=>f.db.prepare("INSERT INTO portal_audit(id,at,actor_name,subject_name,kind,action,ip,session_ref,reason) VALUES(?,?,'TPG','','settings','export_example','','','')").bind('export-audit-'+n,'2026-12-18T00:00:00Z'));await f.db.batch(auditValues);
  const history=await(await f.call('/admin/history?action=export_example&export=1&offset=50','GET',undefined,admin)).json();assert.equal(history.records.length,55);assert.equal(history.total,55);
+});
+test('Completed naming migration and assignment edits preserve recorded completion dates',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN);let i=(await(await f.call('/admin/issues','POST',issueData({status:'Completed'}),admin)).json()).item;
+ const completed=i.completed_at;assert(completed);
+ await f.db.prepare("UPDATE portal_issues SET status='Done' WHERE id=?").bind(i.id).run();
+ f.db.sqlite.exec(readFileSync(new URL('../server/migrations/010-completed-label.sql',import.meta.url),'utf8'));
+ const migrated=await(await f.call('/admin/issues/'+i.id,'GET',undefined,admin)).json();assert.equal(migrated.item.status,'Completed');assert.equal(migrated.item.completed_at,completed);
+ const saved=await f.call('/admin/issues/bulk','POST',{items:[{id:i.id,revision:i.revision}],patch:{assignee:'TPG'}},admin);assert.equal(saved.status,200);
+ const final=await(await f.call('/admin/issues/'+i.id,'GET',undefined,admin)).json();assert.equal(final.item.assignee,'TPG');assert.equal(final.item.completed_at,completed);
+ const summary=await(await f.call('/admin/issues','GET',undefined,admin)).json();assert.equal(summary.summary.completed,1);assert(!summary.statuses.includes('Done'));
 });

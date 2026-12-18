@@ -1,0 +1,5 @@
+const art={
+ raider:{src:'/testing/assets/raider.png',alt:'TPG Raider Drone side profile'},
+ altay:{src:'/testing/assets/altay-woodland.png',alt:'TPG Altay Tank in Turkish Woodland camouflage'}
+};
+export const modArt=id=>art[id]||null;

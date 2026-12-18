@@ -1,5 +1,5 @@
 export const issueTypes=['Bug','Feature','Improvement','Issue','Task'];
-export const issueStatuses=['Roadmap','Open','In progress','Blocked','Testing','Done','Cancelled'];
+export const issueStatuses=['Roadmap','Open','In progress','Blocked','Testing','Completed','Cancelled'];
 export const issueSeverities=['Low','Medium','High','Critical'];
 const item=r=>r&&({...r,tags:JSON.parse(r.tags_json)});
 const dateOK=v=>v===null||(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number(v.slice(0,4))>=1900&&Number(v.slice(0,4))<=9999&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v);
@@ -15,21 +15,21 @@ export async function issueRoute(request,env,ctx,path,{response,reject,body}){
  if(!id&&method==='GET'){
   const q=url.searchParams,where=['deleted_at IS '+(q.get('trash')==='1'?'NOT NULL':'NULL')],args=[];
   const filters={mod:'mod_id',type:'type',status:'status',severity:'severity',category:'category',subcategory:'subcategory',submitter:'submitter',touched:'updated_by',assignee:'assignee'};
-  for(const [key,col]of Object.entries(filters)){const v=q.get(key);if(v){if(v.length>160)reject(400,'Filter too long');where.push(key==='mod'&&v==='general'?'mod_id IS NULL':key==='status'&&v==='active'?"status NOT IN ('Done','Cancelled','Roadmap')":col+'=?');if(!(key==='mod'&&v==='general')&&!(key==='status'&&v==='active'))args.push(v);}}
+  for(const [key,col]of Object.entries(filters)){const v=q.get(key);if(v){if(v.length>160)reject(400,'Filter too long');where.push(key==='mod'&&v==='general'?'mod_id IS NULL':key==='status'&&v==='active'?"status NOT IN ('Completed','Cancelled','Roadmap')":col+'=?');if(!(key==='mod'&&v==='general')&&!(key==='status'&&v==='active'))args.push(v);}}
   const search=(q.get('q')||'').trim();if(search.length>300)reject(400,'Search too long');
   for(const word of search.split(/\s+/).filter(Boolean).slice(0,12)){where.push("instr(lower(title||' '||description||' '||category||' '||subcategory||' '||tags_json||' '||submitter||' '||updated_by||' '||assignee||' '||id||' '||COALESCE((SELECT group_concat(note,' ') FROM portal_issue_events WHERE issue_id=portal_issues.id),'')),lower(?))>0");args.push(word);}
   if(q.get('tag')){where.push('EXISTS(SELECT 1 FROM json_each(tags_json) WHERE lower(value)=lower(?))');args.push(q.get('tag').slice(0,50));}
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ctx.at));
-  if(q.get('dates')==='overdue'){where.push("due_date<? AND status NOT IN ('Done','Cancelled')");args.push(today);}
+  if(q.get('dates')==='overdue'){where.push("due_date<? AND status NOT IN ('Completed','Cancelled')");args.push(today);}
   if(q.get('dates')==='undated')where.push('due_date IS NULL AND expected_date IS NULL');
   if(q.get('dates')==='scheduled')where.push('(due_date IS NOT NULL OR expected_date IS NOT NULL)');
-  if(q.get('dates')==='week'){where.push("due_date>=? AND due_date<=date(?,'+7 days') AND status NOT IN ('Done','Cancelled')");args.push(today,today);}
+  if(q.get('dates')==='week'){where.push("due_date>=? AND due_date<=date(?,'+7 days') AND status NOT IN ('Completed','Cancelled')");args.push(today,today);}
   const clause=' WHERE '+where.join(' AND '),sort={updated:'updated_at DESC,id',oldest:'created_at,id',due:'due_date IS NULL,due_date,id',expected:'expected_date IS NULL,expected_date,id',severity:"CASE severity WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,updated_at DESC,id",title:'title COLLATE NOCASE,id'}[q.get('sort')]||'updated_at DESC,id';
   const offset=Math.max(0,Math.min(1000000,Number(q.get('offset'))||0));
   const total=(await db.prepare('SELECT count(*) n FROM portal_issues'+clause).bind(...args).first()).n;
   const exporting=q.get('export')==='1';
   const rows=(await db.prepare("SELECT *"+(exporting?",(SELECT group_concat(at||' '||actor||': '||note,char(10)) FROM portal_issue_events WHERE issue_id=portal_issues.id AND note<>'') notes":'')+' FROM portal_issues'+clause+' ORDER BY '+sort+(exporting?'':' LIMIT 50 OFFSET ?')).bind(...args,...(exporting?[]:[offset])).all()).results;
-  const summary=await db.prepare("SELECT count(*) total,COALESCE(sum(status NOT IN ('Done','Cancelled','Roadmap')),0) active,COALESCE(sum(status='Roadmap'),0) roadmap,COALESCE(sum(status='Blocked'),0) blocked,COALESCE(sum(status='Done'),0) done,COALESCE(sum(due_date<? AND status NOT IN ('Done','Cancelled')),0) overdue,COALESCE(sum(severity='Critical' AND status NOT IN ('Done','Cancelled')),0) critical FROM portal_issues"+clause).bind(today,...args).first();
+  const summary=await db.prepare("SELECT count(*) total,COALESCE(sum(status NOT IN ('Completed','Cancelled','Roadmap')),0) active,COALESCE(sum(status='Roadmap'),0) roadmap,COALESCE(sum(status='Blocked'),0) blocked,COALESCE(sum(status='Completed'),0) completed,COALESCE(sum(due_date<? AND status NOT IN ('Completed','Cancelled')),0) overdue,COALESCE(sum(severity='Critical' AND status NOT IN ('Completed','Cancelled')),0) critical FROM portal_issues"+clause).bind(today,...args).first();
   const dimensions=(await db.prepare('SELECT mod_id,type,status,severity,category,subcategory,submitter,updated_by,assignee,tags_json FROM portal_issues WHERE deleted_at IS NULL').all()).results;
   return response({items:rows.map(item),total,summary,offset,mods,dimensions,types:issueTypes,statuses:issueStatuses,severities:issueSeverities});
  }
@@ -58,7 +58,7 @@ export async function issueRoute(request,env,ctx,path,{response,reject,body}){
   next={...(existing||{}),id:id||crypto.randomUUID(),mod_id:mod,title:text(data.title,'title',180,true),description:text(data.description??'','description',12000),type:data.type,status:data.status,severity:data.severity,category:text(data.category??'','category',100),subcategory:text(data.subcategory??'','subcategory',100),tags_json:JSON.stringify([...new Set(data.tags.map(t=>t.trim().toLowerCase()))]),submitter:text(data.submitter||ctx.account.name,'submitter',160,true),assignee:text(data.assignee??'','assignee'),due_date:data.due_date||null,expected_date:data.expected_date||null,created_by:existing?.created_by||ctx.account.name,created_at:existing?.created_at||at,deleted_at:null};action=existing?'updated':'created';
  }else reject(405,'Method not allowed');
  next.updated_at=at;next.updated_by=ctx.account.name;next.revision=(existing?.revision||0)+1;
- next.completed_at=next.status==='Done'?(existing?.completed_at||at):null;
+ next.completed_at=next.status==='Completed'?(existing?.completed_at||at):null;
  const keys=['mod_id','title','description','type','severity','status','category','subcategory','tags_json','submitter','assignee','due_date','expected_date','created_by','created_at','updated_by','updated_at','revision','deleted_at','completed_at'];
  const write=existing?db.prepare('UPDATE portal_issues SET '+keys.map(k=>k+'=?').join(',')+' WHERE id=? AND revision=?').bind(...keys.map(k=>next[k]),id,existing.revision):db.prepare('INSERT INTO portal_issues(id,'+keys.join(',')+') VALUES('+['?',...keys.map(()=>'?')].join(',')+')').bind(next.id,...keys.map(k=>next[k]));
  const event=db.prepare('INSERT INTO portal_issue_events(id,issue_id,at,actor,action,note,before_json,after_json) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1').bind(crypto.randomUUID(),next.id,at,ctx.account.name,action,note,existing?JSON.stringify(item(existing)):null,JSON.stringify(item(next)));
@@ -86,7 +86,7 @@ async function bulkIssues(request,db,ctx,{response,reject,body}){
  });
  // The guard and all edits/events share one D1 transaction. If any revision
  // changed after preflight, no selected item or event can be written.
- for(const c of changes)c.after.completed_at=c.after.status==='Done'?(c.before.completed_at||now):null;
+ for(const c of changes)c.after.completed_at=c.after.status==='Completed'?(c.before.completed_at||now):null;
  const guard=crypto.randomUUID(),payload=JSON.stringify(changes),fields=['type','status','severity','category','subcategory','assignee','due_date','expected_date','tags_json','updated_by','updated_at','revision','completed_at','deleted_at'];
  const result=await db.batch([
   db.prepare("INSERT INTO portal_issue_bulk_guard(id) SELECT ? WHERE (SELECT count(*) FROM portal_issues i JOIN json_each(?) v ON i.id=json_extract(v.value,'$.id') AND i.revision=json_extract(v.value,'$.revision') WHERE i.deleted_at IS NULL)=?").bind(guard,JSON.stringify(targets),targets.length),
@@ -114,7 +114,7 @@ async function importReleases(request,db,ctx,{response,reject,body}){
    const subcategory={Documentation:'Manuals',Avionics:'Radio',Compatibility:'DCS',Protection:'AKKOR',Visuals:'Model','Flight Operations':'Autopilot'}[category];
    const tags=['release-import','v'+release.version,...(category==='Documentation'?['manual']:category==='Flight Operations'?['autopilot','route-tracking']:category==='Avionics'?['radio']:category==='Protection'?['akkor','aps','hook']:category==='Compatibility'?['dcs','native-adapters']:['rear-lamps','model'])];
    const complete=release.published_at;if(!complete||!Number.isFinite(Date.parse(complete)))reject(400,'Release has no valid publication date');
-   const i={id:crypto.randomUUID(),mod_id:release.mod_id,title,description:all+'\n\nImported from published release '+release.version+'. Completion reference: the recorded publication date; an exact work completion time was not recorded. No due date or estimate was supplied.',type,severity:category==='Documentation'?'Low':'Medium',status:'Done',category,subcategory,tags_json:JSON.stringify(tags),submitter:'Release notes',assignee:'',due_date:null,expected_date:null,created_by:ctx.account.name,created_at:at,updated_by:ctx.account.name,updated_at:at,revision:1,deleted_at:null,completed_at:complete,source_release_id:release.id,source_version:release.version,source_key:sourceKey};
+   const i={id:crypto.randomUUID(),mod_id:release.mod_id,title,description:all+'\n\nImported from published release '+release.version+'. Completion reference: the recorded publication date; an exact work completion time was not recorded. No due date or estimate was supplied.',type,severity:category==='Documentation'?'Low':'Medium',status:'Completed',category,subcategory,tags_json:JSON.stringify(tags),submitter:'Release notes',assignee:'',due_date:null,expected_date:null,created_by:ctx.account.name,created_at:at,updated_by:ctx.account.name,updated_at:at,revision:1,deleted_at:null,completed_at:complete,source_release_id:release.id,source_version:release.version,source_key:sourceKey};
    const keys=Object.keys(i);statements.push(db.prepare('INSERT OR IGNORE INTO portal_issues('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')').bind(...keys.map(k=>i[k])));
    statements.push(db.prepare("INSERT INTO portal_issue_events(id,issue_id,at,actor,action,note,after_json) SELECT ?,?,?,?,'release_imported',?,? WHERE changes()=1").bind(crypto.randomUUID(),i.id,at,ctx.account.name,'Completion date references publication of '+release.version+'; severity is an initial tracking classification, not recorded historical severity.',JSON.stringify(item(i))));statements.push(issueAudit(db,ctx,'issue_release_imported',i.id,i.title,null,item(i),1));imported.push(i);
   }

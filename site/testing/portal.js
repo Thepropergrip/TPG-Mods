@@ -1,3 +1,4 @@
+import {modArt} from './mod-art.js';
 import {downloadReport} from './report-export.js';
 import {mountIssues} from './issues.js';
 import {altayHelp} from './altay-help.js';
@@ -47,6 +48,7 @@ async function api(path, options = {}) {
 }
 function showLogin() {
   issuesUI?.dispose();issuesUI=null;
+  document.body.classList.remove('is-admin');
   account = null; csrf = null;
   $$("[data-signed],[data-admin],[data-view]").forEach(e => { e.hidden = true; });
   $("#login-view").hidden = false; $("[data-account]").textContent = "";
@@ -54,6 +56,7 @@ function showLogin() {
 }
 function signedIn(value) {
   account = value.account; csrf = value.csrf;
+  document.body.classList.toggle('is-admin',account.role==='admin');
   $("#login-view").hidden = true;
   $$("[data-signed]").forEach(e => { e.hidden = false; });
   $$("[data-admin]").forEach(e => { e.hidden = account.role !== "admin"; });
@@ -72,9 +75,8 @@ async function loadPortal() {
   portal = await api(modPath("/portal"));
   $("#mod-name").textContent = portal.mod.name;
   const altay = modId === "altay";
-  $("#mod-art").hidden = !["raider","altay"].includes(modId);
-  $("#mod-art").src = altay ? "/testing/assets/altay-woodland.png" : "/testing/assets/raider.png";
-  $("#mod-art").alt = altay ? "TPG Altay Tank in Turkish Woodland camouflage" : "TPG Raider Drone side profile";
+  const artwork=modArt(modId);$("#mod-art").hidden=!artwork;
+  if(artwork){$("#mod-art").src=artwork.src;$("#mod-art").alt=artwork.alt;}
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
   $("#altay-help").hidden = !altay;
