@@ -1,4 +1,5 @@
 import {modArt} from './mod-art.js';
+import {renderManualDownload,mountManualAdmin} from './manuals.js';
 import {renderAlerts,mountAlertAdmin} from './alerts.js';
 import {downloadReport} from './report-export.js';
 import {mountIssues} from './issues.js';
@@ -103,6 +104,7 @@ async function loadPortal() {
   renderPriority('priority',noticeCards(portal,'testing'),'testing');
   renderPriority('dev',noticeCards(portal,'dev'),'dev');
   await renderAlerts($('#portal-alerts'),{api,modId});
+  await renderManualDownload($('#download-manual'),{api,modId});
 }
 function noticeCards(value,kind){
   if(kind==='testing')return value.testingSections??(value.priorityTitle||value.priorityText?[{id:'testing-main',kind,title:value.priorityTitle,text:value.priorityText,titleColor:value.priorityTitleColor,titleBullet:value.priorityTitleBullet,document:value.priorityDocument}]:[]);
@@ -155,6 +157,7 @@ async function navigate() {
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
       if (page === "content") {
         await mountAlertAdmin($('#alerts-admin'),{api,message});
+        await mountManualAdmin($('#manual-admin'),{api,modId,message});
         renderNoticeAdmin('priority','testing');renderNoticeAdmin('dev','dev');
         releases = (await api(modPath("/admin/releases"))).releases;
         $("#release-list").innerHTML = releases.map(r => '<article class="panel padded"><div class="row spread"><div><h2>' + text(r.version) + '</h2><span class="tag">' + text(r.status) + '</span></div><button class="btn" data-edit-release="' + r.id + '">Edit release</button></div></article>').join("") || '<p class="notice">No releases have been created.</p>';

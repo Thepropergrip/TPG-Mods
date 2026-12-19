@@ -55,7 +55,7 @@
           </div>
             <section class="latest-notes"><div class="row spread"><h3>Latest release notes</h3><span class="small" id="notes-version"></span></div><div id="latest-notes"></div><p id="notes-empty" class="small">Release notes have not been published yet.</p><button class="textbtn" id="all-notes">View all release notes</button></section>
         </section>
-        <div class="resources"><button class="resource" id="open-kneeboards" disabled><strong>Kneeboard tools</strong><span>Compare, add, replace or download pages</span></button><button class="resource" id="download-akkor" data-download="update" hidden disabled><strong>Download latest AKKOR APS Files</strong><span>Manual ZIP download for an existing Altay installation</span></button><button class="resource" disabled><strong>Owner’s manual</strong><span>Currently unavailable</span></button></div>
+        <div class="resources"><button class="resource" id="open-kneeboards" disabled><strong>Kneeboard tools</strong><span>Compare, add, replace or download pages</span></button><button class="resource" id="download-akkor" data-download="update" hidden disabled><strong>Download latest AKKOR APS Files</strong><span>Manual ZIP download for an existing Altay installation</span></button><a class="resource" id="download-manual" aria-disabled="true"><strong>Owner’s manual</strong><span>Currently unavailable</span></a></div>
       </div>
       <aside class="priority-columns" aria-label="Testing and development priorities">
         <div class="testing-column">
@@ -93,6 +93,7 @@
       <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Content</h1><p>Publish global Alerts, then manage content for each mod below.</p></div></div>
       <section id="alerts-admin" class="panel padded notice-admin" aria-label="Manage Alerts"></section>
       <div class="content-mod-heading row spread"><div><h2>Mod content</h2><p class="small">The selection below applies to testing priorities, dev priorities, and releases.</p></div><label class="field">Your mods<select id="content-mod-switcher" aria-label="Content mod"></select></label><button class="btn" id="new-release">New draft release</button></div>
+      <section id="manual-admin" class="panel padded notice-admin" aria-label="Manage owner manual"></section>
       <section class="panel padded"><div class="row spread"><div><h2>Priority Testing</h2><p id="priority-admin-status"></p></div><button class="btn" id="priority-edit-button">Add testing section</button></div><div id="priority-admin-list" class="notice-admin-list"></div><div id="priority-form" hidden></div></section>
       <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><button class="btn" id="dev-edit-button">Add development section</button></div><div id="dev-admin-list" class="notice-admin-list"></div><div id="dev-form" hidden></div></section>
       <div id="release-list" class="admin-list"></div>
@@ -103,7 +104,7 @@
       <form id="history-form" role="search" class="panel padded">
         <div class="field"><label for="history-query">Search history</label><input id="history-query" type="search" placeholder="Tester, IP, action, setting or reason"></div>
         <div class="filter-grid">
-          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option><option value="issue">Issue tracker</option><option value="alert">Alerts</option></select></label>
+          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option><option value="issue">Issue tracker</option><option value="alert">Alerts</option><option value="manual">Manuals</option></select></label>
           <label class="field">Action<select id="history-action"><option value="">All recorded actions</option></select></label>
           <label class="field">Sort by<select id="history-sort"><option value="newest">Time · newest first</option><option value="oldest">Time · oldest first</option><option value="testerAsc">Tester · A to Z</option><option value="testerDesc">Tester · Z to A</option></select></label>
         </div>

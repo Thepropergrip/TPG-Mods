@@ -1,4 +1,5 @@
 import {issueRoute} from './issues.mjs';
+import {manualRoute} from './manuals.mjs';
 import {alertRoute} from './alerts.mjs';
 import {portalHelper} from './helper-files.mjs';
 import {availableArtifacts} from './helper-security.mjs';
@@ -412,6 +413,7 @@ export async function handlePortal(request, env) {
     if(path.startsWith('/companion/agent/'))return await companionRoute(request,env,null,path,companionDeps);
     const ctx = await authenticate(request, env);
     const db = env.PORTAL_DB;
+    if(['/manuals/info','/manuals/download','/admin/manuals'].includes(path))return await manualRoute(request,env,ctx,path,{response,reject,body,requireMod,driveToken,audit});
     if(path==='/alerts'||path.startsWith('/alerts/')||path==='/admin/alerts'||path.startsWith('/admin/alerts/'))return await alertRoute(request,env,ctx,path,{response,reject,body,requireMod});
     if(path.startsWith('/companion/'))return await companionRoute(request,env,ctx,path,companionDeps);
     if (path === "/me" && request.method === "GET") return response({ account: safeAccount(ctx.account), csrf: ctx.session.csrf });

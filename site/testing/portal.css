@@ -253,3 +253,5 @@ body.is-admin .tester-portal-link{display:none}body.is-admin .nav-portal .admin-
 .issue-card.card-severity-critical{border-color:#d3453d;box-shadow:0 0 0 1px #cd342a30,0 0 14px #cd342a2b}
 .issue-card.is-open.card-severity-critical .issue-state{background:#f8d8d4;color:#992c24}
 .issue-card.card-severity-critical .severity-critical{background:#f5d1cc;color:#9f231b}
+.resource[aria-disabled="true"]{opacity:.5;cursor:default;background:#eeefeb;color:#6f786d;pointer-events:none}.resource#download-manual{text-decoration:none}
+#manual-admin form{max-width:760px}#manual-admin input[type=date]{max-width:240px}

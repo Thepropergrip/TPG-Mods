@@ -615,3 +615,26 @@ test('inline title and body markers persist through Alerts and per-mod notices w
  assert.equal((await f.call('/admin/alerts','POST',{...value,document:{version:1,blocks:[{type:'p',runs:[{marker:'url(bad)'}]}]}},admin)).status,400);
  const many=await f.call('/admin/alerts','POST',{...value,title:'[[tolun]]'.repeat(160)},admin);assert.equal(many.status,201);
 });
+
+test('private manuals publish separately from releases, enforce admin/mod access, and stream authenticated PDF downloads',async(t)=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ const pdf=new TextEncoder().encode('%PDF-1.7\nPrivate manual fixture\n%%EOF'),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pdf)),b=>b.toString(16).padStart(2,'0')).join('');
+ const config={clientId:'example.apps.googleusercontent.com',clientSecret:'test-only',refreshToken:'test-only'},iv=crypto.getRandomValues(new Uint8Array(12)),key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(f.env.PORTAL_PEPPER+':integration')),'AES-GCM',false,['encrypt']);
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(config)));await f.db.prepare('INSERT INTO portal_integration(id,encrypted_config,updated_at) VALUES(1,?,?)').bind(JSON.stringify({iv:[...iv],data:[...new Uint8Array(encrypted)]}),new Date().toISOString()).run();
+ const file={id:'manual-test-file-123',name:'Manual.pdf',mimeType:'application/pdf',size:String(pdf.length),sha256Checksum:sha,parents:['1e8jXdoIGFkT4i04jj5v0nj_2_UjVbbuM'],permissions:[{type:'user',role:'owner'}],modifiedTime:'2026-12-17T12:00:00Z'};let outage=false,rangeSeen=false;
+ const original=globalThis.fetch;t.after(()=>{globalThis.fetch=original});globalThis.fetch=async(input,options={})=>{const url=String(input);if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'fixture-token'});assert.equal(options.headers.Authorization,'Bearer fixture-token');if(outage)return new Response('Unavailable',{status:503});if(url.includes('alt=media')){rangeSeen=options.headers.Range==='bytes=0-3';return new Response(rangeSeen?pdf.slice(0,4):pdf,{status:rangeSeen?206:200,headers:{'Content-Length':String(rangeSeen?4:pdf.length),...(rangeSeen?{'Content-Range':'bytes 0-3/'+pdf.length}:{})}});}if(url.includes('/files?'))return Response.json({files:[file]});return Response.json(file);};
+ assert.equal((await f.call('/manuals/info')).status,401);assert.equal((await f.call('/admin/manuals','GET',undefined,tester)).status,403);assert.equal((await f.call('/manuals/info?mod=missing','GET',undefined,tester)).status,404);
+ assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual,null);
+ const data={driveId:file.id,lastUpdated:'2026-12-17',revision:0};assert.equal((await f.call('/admin/manuals','PUT',data,admin,{'X-Portal-CSRF':'bad'})).status,403);
+ assert.equal((await f.call('/admin/manuals','PUT',{...data,lastUpdated:'2026-02-30'},admin)).status,400);
+ file.permissions.push({type:'anyone',role:'reader'});assert.equal((await f.call('/admin/manuals','PUT',data,admin)).status,400);file.permissions.pop();
+ file.parents=['different-folder'];assert.equal((await f.call('/admin/manuals','PUT',data,admin)).status,400);file.parents=['1e8jXdoIGFkT4i04jj5v0nj_2_UjVbbuM'];
+ assert.equal((await f.call('/admin/manuals','PUT',data,admin)).status,200);assert.equal((await f.call('/admin/manuals','PUT',data,admin)).status,409);
+ const info=await(await f.call('/manuals/info','GET',undefined,tester)).json();assert.equal(info.manual.lastUpdated,'2026-12-17');assert.equal(info.manual.sha256,sha);assert.ok(!JSON.stringify(info).includes(file.id));
+ const download=await f.call('/manuals/download','GET',undefined,tester);assert.equal(download.status,200);assert.equal(download.headers.get('Content-Type'),'application/pdf');assert.ok(download.headers.get('Content-Disposition').startsWith('attachment;'));assert.deepEqual(new Uint8Array(await download.arrayBuffer()),pdf);
+ const range=await f.call('/manuals/download','GET',undefined,tester,{Range:'bytes=0-3'});assert.equal(range.status,206);assert.equal(await range.text(),'%PDF');assert.equal(rangeSeen,true);
+ assert.equal((await f.call('/manuals/download','GET',undefined,tester,{Range:'bad'})).status,416);
+ const listing=await(await f.call('/admin/manuals','GET',undefined,admin)).json();assert.equal(listing.files.length,1);assert.equal(listing.manual.driveId,file.id);
+ outage=true;const unavailable=await(await f.call('/admin/manuals','GET',undefined,admin)).json();assert.ok(unavailable.warning);assert.equal(unavailable.manual.driveId,file.id);assert.equal((await f.call('/manuals/download','GET',undefined,tester)).status,502);
+ assert.equal((await f.db.prepare('SELECT count(*) n FROM portal_releases').first()).n,0);assert.equal((await f.db.prepare("SELECT count(*) n FROM portal_audit WHERE action='manual_published'").first()).n,1);
+});
