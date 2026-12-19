@@ -1,4 +1,5 @@
 import {modArt} from './mod-art.js';
+import {renderAlerts,mountAlertAdmin} from './alerts.js';
 import {downloadReport} from './report-export.js';
 import {mountIssues} from './issues.js';
 import {altayHelp} from './altay-help.js';
@@ -22,6 +23,7 @@ async function refreshMods() {
   if (!mods.some(m => m.id === modId)) modId = mods[0]?.id || "";
   $("#mod-switcher").innerHTML = mods.map(m => '<option value="' + text(m.id) + '">' + text(m.name) + (m.status === "archived" ? " · Archived" : "") + '</option>').join("");
   $("#mod-switcher").value = modId; $("#mod-switcher").disabled = !mods.length;
+  $("#content-mod-switcher").innerHTML=$("#mod-switcher").innerHTML;$("#content-mod-switcher").value=modId;$("#content-mod-switcher").disabled=!mods.length;
   $("#mod-description").textContent = mods.find(m => m.id === modId)?.description || (mods.length ? "" : "No mods are currently assigned. Contact TPG for access.");
 }
 const text = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -69,6 +71,7 @@ function dialog(title, html) {
 }
 function close() { if (!updaterUI?.busy) { updaterUI?.dispose?.();$("#modal").close(); updaterUI = null; } }
 async function loadPortal() {
+  $('#portal-alerts').replaceChildren();$('#portal-alerts').hidden=true;
   if (!modId) { $("#portal-view .portal-layout").hidden = true; return; }
   $("#portal-view .portal-layout").hidden = false;
   $("#portal-view .stack").hidden = false;
@@ -99,6 +102,7 @@ async function loadPortal() {
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
   renderPriority('priority',noticeCards(portal,'testing'),'testing');
   renderPriority('dev',noticeCards(portal,'dev'),'dev');
+  await renderAlerts($('#portal-alerts'),{api,modId});
 }
 function noticeCards(value,kind){
   if(kind==='testing')return value.testingSections??(value.priorityTitle||value.priorityText?[{id:'testing-main',kind,title:value.priorityTitle,text:value.priorityText,titleColor:value.priorityTitleColor,titleBullet:value.priorityTitleBullet,document:value.priorityDocument}]:[]);
@@ -129,7 +133,7 @@ async function navigate() {
   if(page!=='issues'&&issuesUI){if(!issuesUI.canLeave()){location.hash='issues';return;}issuesUI.dispose();issuesUI=null;}
   $('#main').classList.toggle('portal-wide',page==='portal');
   $('#main').classList.toggle('issues-wide',page==='issues');
-  $('.mod-bar').hidden=page==='issues';
+  $('.mod-bar').hidden=['issues','content'].includes(page);
   const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "issues", "history", "integration"] : [])];
   if (!allowed.includes(page)) { location.hash = "portal"; return; }
   $$("[data-view]").forEach(e => { e.hidden = e.id !== page + "-view"; });
@@ -150,6 +154,7 @@ async function navigate() {
       config = await api(modPath("/admin/settings"));
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
       if (page === "content") {
+        await mountAlertAdmin($('#alerts-admin'),{api,message});
         renderNoticeAdmin('priority','testing');renderNoticeAdmin('dev','dev');
         releases = (await api(modPath("/admin/releases"))).releases;
         $("#release-list").innerHTML = releases.map(r => '<article class="panel padded"><div class="row spread"><div><h2>' + text(r.version) + '</h2><span class="tag">' + text(r.status) + '</span></div><button class="btn" data-edit-release="' + r.id + '">Edit release</button></div></article>').join("") || '<p class="notice">No releases have been created.</p>';
@@ -314,7 +319,7 @@ $("#open-kneeboards").onclick = () => {
   dialog("Kneeboard tools · " + portal.mod.name, '<div id="kneeboard-tools"></div>');
   updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases,helperAvailable:!!(portal.releases[0]?.available.update && portal.releases[0]?.available.updater),onClose:close });
 };
-$("#mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
+$("#mod-switcher").onchange = $("#content-mod-switcher").onchange = async event => { modId = event.target.value; close(); await navigate(); };
 $("#new-mod").onclick = () => editMod();
 $("#all-notes").onclick = async () => {
   if (!portal) await loadPortal();

@@ -1,4 +1,4 @@
-.portal-layout{display:grid;gap:24px;align-items:start;min-width:0}
+.portal-layout,.portal-heading-layout{display:grid;gap:24px;align-items:start;min-width:0}
 .priority-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;min-width:0}
 .priority-column{padding:24px;min-width:0;border-top:4px solid #b7832e}
 .priority-column.dev-column{border-top-color:#657e68}
@@ -49,14 +49,14 @@
 .notice-editor .form-error{margin-top:12px}
 @media(min-width:1100px){
  .shell.portal-wide{max-width:1520px}
- .portal-layout{grid-template-columns:minmax(0,1fr) 340px}
+ .portal-layout,.portal-heading-layout{grid-template-columns:minmax(0,1fr) 340px}
  .priority-columns{grid-template-columns:minmax(0,1fr)}
  .portal-main .hero{grid-template-columns:minmax(0,1fr)}
  .portal-main .download-block{border-left:0;border-top:1px solid var(--line)}
 }
 @media(min-width:1480px){
  .shell.portal-wide{max-width:2000px;padding-inline:32px}
- .portal-layout{grid-template-columns:minmax(640px,1fr) minmax(660px,.85fr)}
+ .portal-layout,.portal-heading-layout{grid-template-columns:minmax(640px,1fr) minmax(660px,.85fr)}
  .priority-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
  .priority-column{padding:22px}
 }
@@ -122,3 +122,25 @@
 .gallery-card{display:block;overflow:hidden;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s}
 .gallery-card:hover{border-color:#8b987b;box-shadow:0 5px 20px #29332316}.gallery-card:focus-visible{outline:3px solid var(--amber);outline-offset:4px}
 .gallery-card img{display:block;width:100%;height:auto;aspect-ratio:1936/1139;object-fit:cover}.gallery-card-copy{padding:20px}.gallery-card h2{font-size:21px;margin:0 0 10px;display:flex;justify-content:space-between;gap:12px}.gallery-card p{font-size:14px;line-height:1.6;margin:0 0 16px;color:var(--muted)}.gallery-card-action{display:inline-block;font-weight:650;font-size:14px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+/* Portal Alerts: centered alongside the greeting, with persistent subdued acknowledgments. */
+.portal-greeting{display:grid;grid-template-columns:minmax(350px,auto) minmax(0,1fr);gap:28px;align-items:center}
+.portal-alerts{display:grid;gap:10px;min-width:0;width:100%}
+.alert-banner{display:flex;align-items:center;gap:18px;padding:14px 20px;border:1px solid #dba03b;border-radius:12px;background:#fff3cf;box-shadow:0 0 12px #dba03b26;min-width:0}
+.alert-copy{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
+.alert-banner .notice-title{justify-content:center;font-size:18px;margin:0 0 5px;line-height:1.4}
+.alert-banner .rich-content{font-size:14px;line-height:1.55}
+.alert-banner .rich-content p,.alert-banner .rich-content h3{margin:0 0 5px;min-height:0}
+.alert-banner .rich-content>:last-child{margin-bottom:0}
+.alert-banner .rich-list{display:table;text-align:left;margin:5px auto}
+.alert-action{flex:0 0 auto;max-width:200px}.alert-action .btn{padding:8px 12px;font-size:12px}.alert-action [role=alert]{font-size:12px;margin:7px 0 0}
+.alert-banner.is-acknowledged{background:#eceeea;border-color:#d2d6d0;box-shadow:none}
+.alert-banner.is-acknowledged .alert-copy,.alert-banner.is-acknowledged .alert-copy *,.alert-banner.is-acknowledged .alert-action .small{color:#69716b!important}
+.alert-banner.is-acknowledged .notice-title-marker,.alert-banner.is-acknowledged li:before{filter:grayscale(1);opacity:.55}
+.alert-targets{margin:15px 0;padding:15px;border:1px solid var(--line);border-radius:8px}.alert-targets legend{font-weight:700}.alert-targets label{display:flex;align-items:center;gap:8px;font-size:14px}.alert-targets input{width:auto;margin:0}.alert-target-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:15px;max-height:260px;overflow:auto}
+#alerts-admin [data-alert-edit]{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+#alerts-admin .notice-admin-row{align-items:flex-start}#alerts-admin .notice-admin-row .rich-content{max-height:140px;overflow:auto}
+@media(max-width:1150px){.portal-greeting{grid-template-columns:1fr;gap:16px}.portal-alerts{width:100%}}
+@media(max-width:600px){.alert-banner{flex-direction:column;gap:10px;padding:14px}.alert-action{max-width:none}.alert-banner .notice-title{font-size:17px}}
+.alert-banner .rich-content p,.alert-banner .rich-content h3{max-width:none;margin-left:auto;margin-right:auto}
+.content-mod-heading{margin:32px 0 18px;padding-top:24px;border-top:2px solid var(--line);align-items:center}.content-mod-heading h2{margin-bottom:4px}.content-mod-heading p{margin:0}.content-mod-heading .field{margin:0;min-width:260px}
+#alerts-admin{margin-top:0}

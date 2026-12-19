@@ -42,7 +42,7 @@
       </form><button class="textbtn" id="login-help">Help · step by step</button>
     </section>
     <section id="portal-view" data-view hidden>
-      <div class="greeting"><div><div class="eyebrow">Mod Testing Portal</div><h1>Welcome back, <span id="welcome-name"></span>.</h1><p>Latest build, updater and release notes for your selected mod.</p></div></div>
+      <div class="portal-heading-layout"><div class="greeting portal-greeting"><div><div class="eyebrow">Mod Testing Portal</div><h1>Welcome back, <span id="welcome-name"></span>.</h1><p>Latest build, updater and release notes for your selected mod.</p></div><section id="portal-alerts" class="portal-alerts" aria-label="Alerts" hidden></section></div></div>
       <div class="portal-layout">
       <div class="stack portal-main">
         <section class="panel hero">
@@ -90,7 +90,9 @@
     </section>
     <section id="mods-view" data-view hidden><div class="greeting"><div><div class="eyebrow">Administration</div><h1>Mods</h1><p>Create mods, manage availability and set download limits. Assign access from each tester’s Manage screen.</p></div><button id="new-mod" class="btn primary">Create mod</button></div><div id="mod-list" class="admin-list"></div></section>
     <section id="content-view" data-view hidden>
-      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Release content</h1><p>Manage Priority Testing, Dev Priorities and release notes for the selected mod. Draft releases are visible to administrators.</p></div><button class="btn" id="new-release">New draft release</button></div>
+      <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Content</h1><p>Publish global Alerts, then manage content for each mod below.</p></div></div>
+      <section id="alerts-admin" class="panel padded notice-admin" aria-label="Manage Alerts"></section>
+      <div class="content-mod-heading row spread"><div><h2>Mod content</h2><p class="small">The selection below applies to testing priorities, dev priorities, and releases.</p></div><label class="field">Your mods<select id="content-mod-switcher" aria-label="Content mod"></select></label><button class="btn" id="new-release">New draft release</button></div>
       <section class="panel padded"><div class="row spread"><div><h2>Priority Testing</h2><p id="priority-admin-status"></p></div><button class="btn" id="priority-edit-button">Add testing section</button></div><div id="priority-admin-list" class="notice-admin-list"></div><div id="priority-form" hidden></div></section>
       <section class="panel padded notice-admin"><div class="row spread"><div><h2>Dev Priorities</h2><p id="dev-admin-status"></p></div><button class="btn" id="dev-edit-button">Add development section</button></div><div id="dev-admin-list" class="notice-admin-list"></div><div id="dev-form" hidden></div></section>
       <div id="release-list" class="admin-list"></div>
@@ -101,7 +103,7 @@
       <form id="history-form" role="search" class="panel padded">
         <div class="field"><label for="history-query">Search history</label><input id="history-query" type="search" placeholder="Tester, IP, action, setting or reason"></div>
         <div class="filter-grid">
-          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option><option value="issue">Issue tracker</option></select></label>
+          <label class="field">Item type<select id="history-kind"><option value="">All items</option><option value="session">Sessions</option><option value="account">Tester accounts</option><option value="mod">Mods</option><option value="download">Downloads</option><option value="settings">Settings</option><option value="release">Releases</option><option value="integration">Drive connection</option><option value="issue">Issue tracker</option><option value="alert">Alerts</option></select></label>
           <label class="field">Action<select id="history-action"><option value="">All recorded actions</option></select></label>
           <label class="field">Sort by<select id="history-sort"><option value="newest">Time · newest first</option><option value="oldest">Time · oldest first</option><option value="testerAsc">Tester · A to Z</option><option value="testerDesc">Tester · Z to A</option></select></label>
         </div>
