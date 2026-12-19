@@ -14,6 +14,9 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 let account, csrf, portal, config, accounts = [], releases = [], historyOffset = 0, historyTotal = 0;
 let mods = [], adminMods = [], modId = "raider";
+const isAdmin=()=>['owner','admin'].includes(account?.role);
+const isOwner=()=>account?.role==='owner';
+const roleLabel=role=>({owner:'Owner',admin:'Admin',tester:'Tester',viewer:'View only'}[role]||role);
 let updaterUI;
 let issuesUI;
 let pendingNotice;
@@ -51,7 +54,7 @@ async function api(path, options = {}) {
 }
 function showLogin() {
   issuesUI?.dispose();issuesUI=null;
-  document.body.classList.remove('is-admin');
+  document.body.classList.remove('is-admin','is-owner','is-viewer');
   account = null; csrf = null;
   $$("[data-signed],[data-admin],[data-view]").forEach(e => { e.hidden = true; });
   $("#login-view").hidden = false; $("[data-account]").textContent = "";
@@ -59,11 +62,11 @@ function showLogin() {
 }
 function signedIn(value) {
   account = value.account; csrf = value.csrf;
-  document.body.classList.toggle('is-admin',account.role==='admin');
+  document.body.classList.toggle('is-admin',isAdmin());document.body.classList.toggle('is-owner',isOwner());document.body.classList.toggle('is-viewer',account.role==='viewer');
   $("#login-view").hidden = true;
   $$("[data-signed]").forEach(e => { e.hidden = false; });
-  $$("[data-admin]").forEach(e => { e.hidden = account.role !== "admin"; });
-  $("[data-account]").textContent = account.name;
+  $$("[data-admin]").forEach(e => { e.hidden = !isAdmin(); });
+  $("[data-account]").textContent = account.name+" · "+roleLabel(account.role);
   $("#welcome-name").textContent = account.name;
 }
 function dialog(title, html) {
@@ -78,15 +81,15 @@ async function loadPortal() {
   $("#portal-view .stack").hidden = false;
   portal = await api(modPath("/portal"));
   $("#mod-name").textContent = portal.mod.name;
-  const altay = modId === "altay";
+  const altay = modId === "altay",beam=modId==='beam';
   const artwork=modArt(modId);$("#mod-art").hidden=!artwork;
   if(artwork){$("#mod-art").src=artwork.src;$("#mod-art").alt=artwork.alt;}
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
   $("#portal-help").hidden = !["raider","altay"].includes(modId);
-  $("#open-updater").textContent = altay ? "Start Altay Update" : "Start Raider Update";
-  $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : "Kneeboard tools";
-  $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : "Compare, add, replace or download pages";
+  $("#open-updater").textContent = altay ? "Start Altay Update" : beam ? "Start TPG Beam Update" : "Start Raider Update";
+  $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : beam ? "Beam hook updates" : "Kneeboard tools";
+  $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : beam ? "Automatic Beam hook checks and updates coming later" : "Compare, add, replace or download pages";
   const latest = portal.releases[0];
   $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
   $("#release-status").textContent = latest ? "Latest release · " + latest.version + releaseDate(latest.publishedAt) : "Release pending";
@@ -95,16 +98,16 @@ async function loadPortal() {
   $("#notes-version").textContent = latest ? "Version " + latest.version : "";
   $("#latest-notes").innerHTML = releaseNotesHTML(latest?[latest]:[],false);
   $("#notes-empty").hidden = !!latest?.notes.length;
-  $$("[data-download]").forEach(button => { button.disabled = !latest?.available[button.dataset.download]; });
-  $("#open-kneeboards").disabled = altay ? true : !latest?.available.kneeboard || !latest?.available.manifest;
-  const helperAvailable = modId === "raider" && !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
+  $$("[data-download]").forEach(button => { button.disabled = account.role==='viewer'||!latest?.available[button.dataset.download]; });
+  $("#open-kneeboards").disabled = account.role==='viewer'||modId!=='raider' ? true : !latest?.available.kneeboard || !latest?.available.manifest;
+  const helperAvailable = account.role!=='viewer'&&modId === "raider" && !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
   $("#open-updater").disabled = !helperAvailable;
-  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : (altay ? "Automatic Altay updates are coming later. Use Download full mod for manual installation." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.");
+  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : (altay ? "Automatic Altay updates are coming later. Use Download full mod for manual installation." : beam ? "Automatic TPG Beam updates are coming later. Use Download full mod for manual installation." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.");
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
   renderPriority('priority',noticeCards(portal,'testing'),'testing');
   renderPriority('dev',noticeCards(portal,'dev'),'dev');
-  await renderAlerts($('#portal-alerts'),{api,modId});
-  await renderManualDownload($('#download-manual'),{api,modId});
+  await renderAlerts($('#portal-alerts'),{api,modId,readOnly:account.role==='viewer'});
+  if(account.role==='viewer'){const manual=$('#download-manual');manual.removeAttribute('href');manual.setAttribute('aria-disabled','true');manual.querySelector('span').textContent='Downloads unavailable with view-only access';$$('[data-download]').forEach(b=>b.disabled=true);$('#open-updater').disabled=true;$('#open-kneeboards').disabled=true;$('#portal-help').hidden=true;$('.gallery-card').hidden=true;$('#updater-availability').textContent='View-only access. Downloads and updater tools are unavailable.';}else await renderManualDownload($('#download-manual'),{api,modId});
 }
 function noticeCards(value,kind){
   if(kind==='testing')return value.testingSections??(value.priorityTitle||value.priorityText?[{id:'testing-main',kind,title:value.priorityTitle,text:value.priorityText,titleColor:value.priorityTitleColor,titleBullet:value.priorityTitleBullet,document:value.priorityDocument}]:[]);
@@ -112,8 +115,8 @@ function noticeCards(value,kind){
 }
 function noticeTitle(card){return '<h3 class="notice-title '+(card.titleColor?'text-color-'+card.titleColor:'')+'">'+titleMarkerHTML(card.titleBullet)+'<span>'+titleHTML(card.title||'Untitled section')+'</span></h3>';}
 function renderPriority(prefix,cards,kind){
-  $('#'+prefix+'-section').hidden=!cards.length&&account.role!=='admin';
-  $('#'+prefix+'-cards').innerHTML=cards.map(card=>'<article class="panel priority-column '+(kind==='dev'?'dev-column':'')+'" data-notice-card="'+text(card.id)+'">'+noticeTitle(card)+'<div class="rich-content">'+documentHTML(card.document??plainDocument(card.text||''))+'</div>'+(account.role==='admin'?'<a class="textbtn" href="#content" data-open-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</a>':'')+'</article>').join('')||(account.role==='admin'?'<p class="small">No sections posted yet.</p>':'');
+  $('#'+prefix+'-section').hidden=!cards.length&&!isAdmin();
+  $('#'+prefix+'-cards').innerHTML=cards.map(card=>'<article class="panel priority-column '+(kind==='dev'?'dev-column':'')+'" data-notice-card="'+text(card.id)+'">'+noticeTitle(card)+'<div class="rich-content">'+documentHTML(card.document??plainDocument(card.text||''))+'</div>'+(isAdmin()?'<a class="textbtn" href="#content" data-open-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</a>':'')+'</article>').join('')||(isAdmin()?'<p class="small">No sections posted yet.</p>':'');
 }
 function renderNoticeAdmin(prefix,kind){
   const cards=noticeCards(config,kind);$('#'+prefix+'-admin-status').textContent=cards.length+' section'+(cards.length===1?'':'s')+' shown on this mod’s tester page.';
@@ -136,7 +139,7 @@ async function navigate() {
   $('#main').classList.toggle('portal-wide',page==='portal');
   $('#main').classList.toggle('issues-wide',page==='issues');
   $('.mod-bar').hidden=['issues','content'].includes(page);
-  const allowed = ["portal", ...(account.role === "admin" ? ["testers", "mods", "settings", "content", "issues", "history", "integration"] : [])];
+  const allowed = ["portal", ...(isAdmin() ? ["testers", "mods", "settings", "content", "issues", "history", ...(isOwner()?["integration"]:[])] : [])];
   if (!allowed.includes(page)) { location.hash = "portal"; return; }
   $$("[data-view]").forEach(e => { e.hidden = e.id !== page + "-view"; });
   $$(".toplinks a").forEach(e => {
@@ -152,7 +155,7 @@ async function navigate() {
     if (page === "portal") await loadPortal();
     if (page === "testers") { accounts = (await api("/admin/accounts")).accounts; renderTesters(); }
     if (page === "settings" || page === "content") {
-      if (page === "settings") await loadLoginLimits();
+      if (page === "settings"&&isOwner()) await loadLoginLimits();
       config = await api(modPath("/admin/settings"));
       for (const key of ["full", "update", "ipFull", "ipUpdate", "period"]) $("#setting-" + key).value = config.limits[key] ?? "";
       if (page === "content") {
@@ -188,6 +191,7 @@ function editMod(id) {
   const mod = adminMods.find(m => m.id === id), limits = JSON.parse(mod?.limits_json || "{}");
   dialog(mod ? "Manage " + mod.name : "Create mod", '<form id="mod-form"><label class="field">Mod name<input id="edit-mod-name" required maxlength="100" value="' + text(mod?.name || "") + '"></label><label class="field">Mod ID<input id="edit-mod-id" required maxlength="60" pattern="[a-z0-9][a-z0-9-]{0,59}" value="' + text(mod?.id || "") + '" ' + (mod ? 'readonly' : '') + '></label><p class="small">A permanent ID using lowercase letters, numbers and hyphens.</p><label class="field">Description<textarea id="edit-mod-description" maxlength="1000">' + text(mod?.description || "") + '</textarea></label><label class="field">Availability<select id="edit-mod-status"><option value="active">Active</option><option value="archived">Archived</option></select></label><p class="small">Archiving hides the mod from testers and blocks existing download authorizations. Restore it by selecting Active.</p><fieldset><legend>Mod download limits</legend><p class="small">Blank uses the general Settings defaults.</p><div class="split">' + [["full","Full downloads per tester"],["update","Updates per tester"],["ipFull","Full downloads per IP"],["ipUpdate","Updates per IP"]].map(([key,label]) => '<label class="field">' + label + '<input id="mod-limit-' + key + '" type="number" min="0" max="100000" value="' + (limits[key] ?? '') + '"></label>').join('') + '</div></fieldset><div class="form-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save mod</button></div><p class="form-error" role="alert"></p></form>');
   $("#edit-mod-status").value = mod?.status || "active";
+  if(!isOwner())$('#mod-form fieldset').hidden=true;
   $("#mod-form").onsubmit = async event => {
     event.preventDefault();
     try {
@@ -204,13 +208,15 @@ $('#login-limit-search').onsubmit = async event => { event.preventDefault();try 
 function renderTesters() {
   const query = $("#tester-search").value.toLowerCase();
   $("#tester-list").innerHTML = accounts.filter(a => (a.name + " " + a.status).toLowerCase().includes(query)).map(a =>
-    '<article class="panel padded"><div class="row spread"><div><h2>' + text(a.name) + '</h2><div class="row"><span class="tag">' + text(a.status) + '</span><span class="small">' + text(a.role) + '</span></div></div><button class="btn" data-edit-account="' + a.id + '">Manage</button></div></article>'
+    '<article class="panel padded"><div class="row spread"><div><h2>' + text(a.name) + '</h2><div class="row"><span class="tag">' + text(a.status) + '</span><span class="small">' + text(roleLabel(a.role)) + '</span></div></div>'+(!isOwner()&&['owner','admin'].includes(a.role)?'<span class="small">Owner managed</span>':'<button class="btn" data-edit-account="'+a.id+'">Manage</button>')+'</div></article>'
   ).join("") || '<p class="notice">No matching testers.</p>';
 }
 function editAccount(id) {
   const existing = accounts.find(a => a.id === id);
-  if (existing?.role === "admin") { location.hash = "settings"; return; }
+  if(existing?.role==='owner'){location.hash='settings';return;}if(existing?.role==='admin'&&!isOwner())return;
   dialog(existing ? "Manage " + existing.name : "Create tester", '<form id="account-form"><div class="field"><label for="account-name">Assigned username</label><input id="account-name" required maxlength="40" pattern="[A-Za-z0-9._-]{1,40}" value="' + text(existing?.name || "") + '"></div><div class="field"><label for="account-code">' + (existing ? "Replacement code (leave blank to keep current code)" : "Assigned access code") + '</label><div class="row"><input id="account-code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" ' + (existing ? "" : "required") + '><button class="btn" type="button" id="generate-code">Generate code</button></div><p class="small">12–128 characters. Punctuation is allowed. Case-sensitive. Spaces are rejected. Copy an assigned code before closing.</p></div>' + (existing ? '<div class="field"><label for="account-status">Account status</label><select id="account-status"><option value="active">Active</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option></select></div>' : "") + '<div class="split"><label class="field">Full-download limit override<input id="account-full" type="number" min="0" max="100000" value="' + (existing?.fullLimit ?? "") + '"></label><label class="field">Update limit override<input id="account-update" type="number" min="0" max="100000" value="' + (existing?.updateLimit ?? "") + '"></label></div><p class="small">Blank uses the default limits. Status or code changes revoke active sessions.</p><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save tester</button></div><p class="form-error" role="alert"></p></form>');
+  $("#account-name").closest('.field').insertAdjacentHTML('afterend','<label class="field">Access level<select id="account-access"><option value="tester">Tester</option><option value="viewer">View only</option>'+(isOwner()?'<option value="admin">Admin</option>':'')+'</select></label><p class="small">View-only users can see assigned mod portal pages, with no downloads or changes.</p>');
+  $('#account-access').value=existing?.role||'tester';
   if (existing) $("#account-status").value = existing.status;
   else $("#account-code").value = generateCode();
   const assigned = new Map((existing?.assignments || [{ modId: "raider" }]).map(a => [a.modId, a]));
@@ -218,7 +224,7 @@ function editAccount(id) {
   $("#generate-code").onclick = () => { $("#account-code").value = generateCode(); };
   $("#account-form").onsubmit = async event => {
     event.preventDefault();
-    const data = { name: $("#account-name").value, fullLimit: number($("#account-full").value), updateLimit: number($("#account-update").value) };
+    const data = { accessLevel:$("#account-access").value,name: $("#account-name").value, fullLimit: number($("#account-full").value), updateLimit: number($("#account-update").value) };
     data.assignments = $$("[data-assigned-mod]:checked").map(input => ({ modId: input.dataset.assignedMod, fullLimit: number($('[data-assignment-full="' + input.dataset.assignedMod + '"]').value), updateLimit: number($('[data-assignment-update="' + input.dataset.assignedMod + '"]').value) }));
     if (existing) data.status = $("#account-status").value;
     if ($("#account-code").value) data.code = $("#account-code").value;
@@ -242,7 +248,8 @@ function releaseEditor(id) {
   const release = releases.find(item => item.id === id);
   const notes = release ? JSON.parse(release.notes_json) : [];
   const artifacts = release ? JSON.parse(release.artifacts_json) : {};
-  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><h3 class="notes-editor-title">Release notes</h3><p class="small">Use a short title and one sentence that states what changed. Include amounts or before/after values when useful. Full details stay collapsed for testers.</p><div id="release-note-entries"></div><button class="btn" id="add-release-note" type="button">Add change</button><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + (modId==='altay'&&kind==='update'?'AKKOR script ZIP (update)':kind) + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
+  dialog(release ? "Edit release" : "New draft release", '<form id="release-form"><div class="split"><label class="field">Version<input id="release-version" required maxlength="40" value="' + text(release?.version || "") + '"></label><label class="field">Variant<input id="release-variant" maxlength="60" value="' + text(release?.variant || "Standard") + '"></label></div><label class="field">Status<select id="release-status-edit"><option value="draft">Draft</option><option value="published">Published</option><option value="withdrawn">Withdrawn</option></select></label><h3 class="notes-editor-title">Release notes</h3><p class="small">Use a short title and one sentence that states what changed. Include amounts or before/after values when useful. Full details stay collapsed for testers.</p><div id="release-note-entries"></div><button class="btn" id="add-release-note" type="button">Add change</button><details><summary>Release file references</summary><p class="small">Add private Drive references when the release files are ready. No files are uploaded here.</p>' + ["full", "update", "kneeboard", "manifest", "updater"].map(kind => '<fieldset><legend>' + (kind==='update'&&modId==='altay'?'AKKOR script ZIP (update)':kind==='update'&&modId==='beam'?'Beam hook files (future)':kind) + '</legend><label class="field">Drive file ID<input id="file-' + kind + '" value="' + text(artifacts[kind]?.driveId || "") + '"></label><div class="split"><label class="field">Size in bytes<input id="size-' + kind + '" type="number" min="1" value="' + (artifacts[kind]?.size || "") + '"></label><label class="field">SHA-256<input id="hash-' + kind + '" value="' + text(artifacts[kind]?.sha256 || "") + '"></label></div></fieldset>').join("") + '</details><div class="form-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary">Save release</button></div><p class="form-error" role="alert"></p></form>');
+  $('#release-form details').hidden=!isOwner();$('#release-form details').querySelectorAll('input').forEach(input=>input.disabled=!isOwner());
   $("#release-status-edit").value = release?.status || "draft";
   $("#release-note-entries").innerHTML = notes.map(noteEditorHTML).join("");
   $("#add-release-note").onclick = () => $("#release-note-entries").insertAdjacentHTML("beforeend",noteEditorHTML());
@@ -361,7 +368,7 @@ function openPriorityEditor(kind,id){
 $('#priority-edit-button').onclick=()=>openPriorityEditor('testing');
 $('#dev-edit-button').onclick=()=>openPriorityEditor('dev');
 document.addEventListener('click',async event=>{
-  const control=event.target.closest('[data-open-notice],[data-edit-notice],[data-remove-notice]');if(!control||account?.role!=='admin')return;
+  const control=event.target.closest('[data-open-notice],[data-edit-notice],[data-remove-notice]');if(!control||!isAdmin())return;
   const id=control.dataset.noticeId;
   if(control.dataset.openNotice){pendingNotice={kind:control.dataset.openNotice,id};return;}
   if(control.dataset.editNotice){openPriorityEditor(control.dataset.editNotice,id);return;}

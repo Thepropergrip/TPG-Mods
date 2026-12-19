@@ -257,3 +257,5 @@ body.is-admin .tester-portal-link{display:none}body.is-admin .nav-portal .admin-
 #manual-admin form{max-width:760px}#manual-admin input[type=date]{max-width:240px}
 .manual-upload{border-block:1px solid var(--line,#d9ddd5);padding:16px 0;margin:16px 0}.manual-drop{border:2px dashed #aab5a0;border-radius:8px;padding:18px;margin-top:12px;background:#f7f8f4}.manual-drop.dragging{border-color:#45543b;background:#e7eddf}.manual-upload progress{width:100%;height:16px;accent-color:#45543b}.manual-upload input[type=file]{max-width:100%}
 .helper-maintenance .updater-uninstall{background:#eceee9;color:#555e51;border:1px solid #cbd0c6;font-weight:600}.helper-maintenance .updater-uninstall:hover{background:#e0e4dc;color:#414b3b}
+
+body:not(.is-owner) [data-owner-only]{display:none!important}body.is-owner [data-admin-settings-note]{display:none}body.is-admin:not(.is-owner) [data-remove-notice],body.is-admin:not(.is-owner) [data-delete-alert],body.is-admin:not(.is-owner) [data-bulk-delete],body.is-admin:not(.is-owner) .issue-delete,body.is-admin:not(.is-owner) [data-remove-note]{display:none!important}

@@ -1,11 +1,11 @@
 import {escapeText as text,documentHTML,titleMarkerHTML,titleHTML} from './priority-content.js';
 import {mountPriorityEditor} from './priority-editor.js';
 function content(alert){return '<h3 class="notice-title '+(alert.titleColor?'text-color-'+alert.titleColor:'')+'">'+titleMarkerHTML(alert.titleBullet)+'<span>'+titleHTML(alert.title||'Alert')+'</span></h3><div class="rich-content">'+documentHTML(alert.document)+'</div>';}
-export async function renderAlerts(root,{api,modId}){
+export async function renderAlerts(root,{api,modId,readOnly=false}){
  root.replaceChildren();root.hidden=true;if(!modId)return;
  const {alerts}=await api('/alerts?mod='+encodeURIComponent(modId));
  root.hidden=!alerts.length;
- root.innerHTML=alerts.map(alert=>'<article class="alert-banner '+(alert.acknowledged?'is-acknowledged':'is-new')+'" data-alert="'+text(alert.id)+'"><div class="alert-copy">'+content(alert)+'</div><div class="alert-action">'+(alert.acknowledged?'<span class="small">Acknowledged</span>':'<button type="button" class="btn" data-ack="'+text(alert.id)+'">Acknowledge</button>')+'</div></article>').join('');
+ root.innerHTML=alerts.map(alert=>'<article class="alert-banner '+(alert.acknowledged?'is-acknowledged':'is-new')+'" data-alert="'+text(alert.id)+'"><div class="alert-copy">'+content(alert)+'</div><div class="alert-action">'+(readOnly?'<span class="small">View only</span>':alert.acknowledged?'<span class="small">Acknowledged</span>':'<button type="button" class="btn" data-ack="'+text(alert.id)+'">Acknowledge</button>')+'</div></article>').join('');
  root.querySelectorAll('[data-ack]').forEach(button=>button.onclick=async()=>{
   const alert=alerts.find(a=>a.id===button.dataset.ack);button.disabled=true;
   try{await api('/alerts/'+alert.id+'/ack?mod='+encodeURIComponent(modId),{method:'POST',body:{revision:alert.revision}});const article=button.closest('.alert-banner');article.classList.remove('is-new');article.classList.add('is-acknowledged');button.parentElement.innerHTML='<span class="small">Acknowledged</span>';}

@@ -33,6 +33,7 @@ const ADMIN = "AdminAccessCodeTesting0123456789";
 const TESTER = "TesterAccessCode001";
 async function fixture() {
   const db = new LocalD1();
+  db.sqlite.exec("CREATE TRIGGER fixture_owner AFTER INSERT ON portal_accounts WHEN NEW.role='admin' AND NEW.name='TPG' BEGIN UPDATE portal_accounts SET access_level='owner' WHERE id=NEW.id; END;");
   const env = { PORTAL_DB: db, PORTAL_PEPPER: "unit-test-key-with-no-production-value", PORTAL_ORIGIN: "https://portal.test" };
   for (const [name, role, code] of [["TPG", "admin", ADMIN], ["Tester", "tester", TESTER]]) {
     await db.prepare("INSERT INTO portal_accounts(id,name,role,code_hash,status,created_at,updated_at) VALUES(?,?,?,?,'active',?,?)")
@@ -690,4 +691,43 @@ test('manual uploads are admin-only, resumable, private, encrypted, and publish 
  assert.equal((await f.call(path+'&id='+job.id,'DELETE',undefined,admin)).status,200);assert.equal((await f.call(path+'&id='+job.id,'GET',undefined,admin)).status,404);
  assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual.sha256,sha);
  const audit=JSON.stringify((await f.db.prepare('SELECT * FROM portal_audit').all()).results);assert.ok(!audit.includes('fixture-refresh'));assert.ok(!audit.includes('fixture-sensitive-session'));assert.ok(audit.includes('manual_uploaded'));
+});
+test('view-only accounts see only assigned portals and cannot download, acknowledge, comment or use tools',async()=>{
+ const f=await fixture(),owner=await f.signIn(ADMIN);assert.equal(owner.account.role,'owner');
+ await f.call('/admin/mods','POST',{id:'beam',name:'TPG Beam',description:'Fixed and AREG',status:'active',limits:{}},owner);
+ const create=await f.call('/admin/accounts','POST',{name:'Viewer',code:'ViewerAccessTesting001',accessLevel:'viewer',assignments:[{modId:'beam'}]},owner);assert.equal(create.status,201);const viewer=await f.signIn('ViewerAccessTesting001');assert.equal(viewer.account.role,'viewer');
+ assert.deepEqual((await(await f.call('/mods','GET',undefined,viewer)).json()).mods.map(m=>m.id),['beam']);
+ assert.equal((await f.call('/portal?mod=beam','GET',undefined,viewer)).status,200);assert.equal((await f.call('/portal?mod=raider','GET',undefined,viewer)).status,403);
+ for(const path of ['/admin/accounts','/admin/settings','/admin/history','/admin/history?export=1','/admin/issues','/drive/status','/manuals/info?mod=beam','/manuals/download?mod=beam','/downloads/12345678-1234-1234-1234-123456789012','/companion/jobs/123'])assert.equal((await f.call(path,'GET',undefined,viewer)).status,403,path);
+ for(const path of ['/downloads/request','/companion/jobs','/alerts/123/ack?mod=beam','/admin/issues/123/notes','/updater/report'])assert.equal((await f.call(path,'POST',{modId:'beam',kind:'full',note:'test'},viewer)).status,403,path);
+ assert.equal((await f.call('/logout','POST',{},viewer)).status,200);
+ const tester=await f.signIn(TESTER);await f.call('/admin/accounts/'+tester.account.id,'PUT',{accessLevel:'viewer'},owner);assert.equal((await f.call('/me','GET',undefined,tester)).status,401);assert.equal((await f.signIn(TESTER)).account.role,'viewer');
+});
+test('Admin can manage testers and content but cannot change privileged accounts, delete content, or alter shared configuration',async()=>{
+ const f=await fixture(),owner=await f.signIn(ADMIN);
+ const create=async(name,code,accessLevel)=>{const r=await f.call('/admin/accounts','POST',{name,code,accessLevel},owner);assert.equal(r.status,201);return f.signIn(code);};
+ const admin=await create('TrustedAdmin','TrustedAdminAccess001','admin'),other=await create('OtherAdmin','OtherAdminAccess0001','admin');
+ for(const target of [owner,admin,other])for(const patch of [{status:'revoked'},{fullLimit:0},{updateLimit:0},{code:'ChangedCodeTesting123'},{assignments:[]},{accessLevel:'viewer'}])assert.equal((await f.call('/admin/accounts/'+target.account.id,'PUT',patch,admin)).status,403);
+ assert.equal((await f.call('/admin/accounts','POST',{name:'Escalated',code:'EscalatedAccess0001',accessLevel:'admin'},admin)).status,403);
+ assert.equal((await f.call('/admin/accounts','POST',{name:'WatchedViewer',code:'WatchedViewerAccess01',accessLevel:'viewer'},admin)).status,201);
+ const tester=await f.signIn(TESTER);assert.equal((await f.call('/admin/accounts/'+tester.account.id,'PUT',{fullLimit:3,updateLimit:2},admin)).status,200);assert.equal((await f.call('/admin/accounts/'+tester.account.id,'PUT',{status:'revoked'},admin)).status,200);
+ for(const path of ['/admin/code','/drive/config','/drive/service-account','/drive/start','/admin/settings','/admin/login-limits/reset'])assert.equal((await f.call(path,path==='/admin/settings'?'PUT':'POST',{},admin)).status,403,path);
+ const issue=await(await f.call('/admin/issues','POST',{title:'Admin test item',type:'Task',status:'Open',severity:'Low',tags:[],description:''},admin)).json();assert.ok(issue.item.id);
+ assert.equal((await f.call('/admin/issues/'+issue.item.id,'DELETE',{revision:1},admin)).status,403);
+ assert.equal((await f.call('/admin/issues/bulk','POST',{action:'delete',items:[{id:issue.item.id,revision:1}]},admin)).status,403);
+ for(const path of ['/admin/alerts/123','/admin/notice-cards/123','/admin/priority','/admin/manual-uploads'])assert.equal((await f.call(path,'DELETE',{},admin)).status,403);
+ assert.equal((await f.call('/admin/mods','POST',{id:'raider',name:'TPG Raider Drone',description:'',status:'active',limits:{full:0}},admin)).status,403);
+ assert.equal((await f.call('/admin/accounts/'+other.account.id,'PUT',{fullLimit:4},owner)).status,200);
+ assert.equal((await f.call('/admin/accounts/'+owner.account.id,'PUT',{accessLevel:'tester'},owner)).status,403);
+});
+test('Admin history filters other privileged actors and subjects from rows, totals, searches, action options and exports',async()=>{
+ const f=await fixture(),owner=await f.signIn(ADMIN);
+ const r=await f.call('/admin/accounts','POST',{name:'TrustedAdmin',code:'TrustedAdminAccess001',accessLevel:'admin'},owner);assert.equal(r.status,201);const admin=await f.signIn('TrustedAdminAccess001');
+ await f.call('/admin/accounts','POST',{name:'OtherAdmin',code:'OtherAdminAccess0001',accessLevel:'admin'},owner);const other=await f.signIn('OtherAdminAccess0001');
+ const add=async(actor,subject,action)=>f.db.prepare("INSERT INTO portal_audit(id,at,actor_id,actor_name,subject_id,subject_name,kind,action,ip,session_ref,reason) VALUES(?,?,?,?,?,?,'account',?,'192.0.2.10','','')").bind(crypto.randomUUID(),new Date().toISOString(),actor.account.id,actor.account.name,subject.account.id,subject.account.name,action).run();
+ const tester=await f.signIn(TESTER);await add(owner,tester,'owner_only_action');await add(other,tester,'other_admin_only_action');await add(admin,owner,'owner_subject_action');await add(admin,tester,'visible_tester_action');
+ const data=await(await f.call('/admin/history','GET',undefined,admin)).json();assert.ok(data.records.some(r=>r.action==='visible_tester_action'));assert.ok(data.records.every(r=>![owner.account.id,other.account.id].includes(r.actor_id)&&![owner.account.id,other.account.id].includes(r.subject_id)));for(const hidden of ['owner_only_action','other_admin_only_action','owner_subject_action'])assert.ok(!data.actionOptions.includes(hidden));
+ const search=await(await f.call('/admin/history?q=TPG&export=1','GET',undefined,admin)).json();assert.equal(search.total,0);assert.equal(search.records.length,0);
+ const exported=await(await f.call('/admin/history?export=1','GET',undefined,admin)).json();assert.equal(exported.records.length,exported.total);assert.equal(exported.total,data.total);
+ assert.ok((await(await f.call('/admin/history','GET',undefined,owner)).json()).actionOptions.includes('owner_only_action'));
 });

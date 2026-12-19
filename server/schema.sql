@@ -202,3 +202,7 @@ CREATE TABLE IF NOT EXISTS portal_manual_uploads (
  lease_until INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS portal_manual_upload_expiry ON portal_manual_uploads(expires_at);
+
+ALTER TABLE portal_accounts ADD COLUMN access_level TEXT NOT NULL DEFAULT 'tester' CHECK(access_level IN ('tester','viewer','admin','owner'));
+UPDATE portal_accounts SET access_level='owner' WHERE role='admin' AND name='TPG';
+INSERT OR IGNORE INTO portal_manual_folders(mod_id,drive_folder) SELECT id,'1_UYwiytLe5rlS-5UN9aNhNnLCAj8G3QS' FROM portal_mods WHERE id='beam';

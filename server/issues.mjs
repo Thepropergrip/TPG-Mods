@@ -1,3 +1,4 @@
+import {accountRole} from './access.mjs';
 export const issueTypes=['Bug','Feature','Improvement','Issue','Task'];
 export const issueStatuses=['Roadmap','Open','In progress','Blocked','Testing','Completed','Cancelled'];
 export const issueSeverities=['Low','Medium','High','Critical'];
@@ -68,6 +69,7 @@ export async function issueRoute(request,env,ctx,path,{response,reject,body}){
 }
 async function bulkIssues(request,db,ctx,{response,reject,body}){
  const data=await body(request,64000),targets=data.items,patch=data.patch||{},deleting=data.action==='delete';
+ if(deleting&&accountRole(ctx.account)!=='owner')reject(403,'Only the Owner can delete content');
  if(data.action!==undefined&&!deleting)reject(400,'Invalid bulk action');
  if(!Array.isArray(targets)||!targets.length||targets.length>500||new Set(targets.map(i=>i.id)).size!==targets.length||targets.some(i=>typeof i.id!=='string'||!Number.isInteger(i.revision)))reject(400,'Select between 1 and 500 distinct items');
  const keys=Object.keys(patch),allowed=['type','status','severity','category','subcategory','assignee','due_date','expected_date','addTags','removeTags'];

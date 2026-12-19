@@ -1,3 +1,4 @@
+import {accountRole,enforceAccess} from './access.mjs';
 import {issueRoute} from './issues.mjs';
 import {manualRoute} from './manuals.mjs';
 import {manualUploadRoute} from './manual-uploads.mjs';
@@ -13,7 +14,7 @@ const validCode = value => typeof value === "string" && value.length >= 12 && va
 const NAME = /^[A-Za-z0-9._-]{1,40}$/;
 const encoder = new TextEncoder();
 const safeAccount = row => row && ({
-  id: row.id, name: row.name, role: row.role, status: row.status,
+  id: row.id, name: row.name, role: accountRole(row), status: row.status,
   fullLimit: row.full_limit, updateLimit: row.update_limit,
   createdAt: row.created_at, updatedAt: row.updated_at
 });
@@ -151,29 +152,35 @@ async function manageAccount(request, env, ctx, id) {
   const data = await body(request);
   const existing = id ? await db.prepare("SELECT * FROM portal_accounts WHERE id=?").bind(id).first() : null;
   if (id && !existing) reject(404, "Tester not found");
+  const owner=accountRole(ctx.account)==='owner';
+  if(!owner&&existing?.role==='admin')reject(403,'Only the Owner can manage privileged accounts');
+  const accessLevel=data.accessLevel??(existing?accountRole(existing):'tester');
+  if(!['owner','admin','tester','viewer'].includes(accessLevel)||accessLevel==='owner'&&accountRole(existing)!=='owner')reject(400,'Invalid access level');
+  if(!owner&&!['tester','viewer'].includes(accessLevel))reject(403,'Only the Owner can grant Admin access');
+  if(accountRole(existing)==='owner'&&accessLevel!=='owner')reject(403,'The Owner role cannot be changed here');
   const name = data.name ?? existing?.name;
   if (!NAME.test(name || "")) reject(400, "Username must contain 1–40 letters, numbers, dots, hyphens or underscores");
   const code = data.code;
-  if (existing?.role === "admin" && code !== undefined) reject(400, "Use Change admin code in Settings");
+  if (accountRole(existing) === "owner" && code !== undefined) reject(400, "Use Change Owner code in Settings");
   if ((!id || code !== undefined) && !validCode(code)) reject(400, "Code must contain 12–128 printable characters, with no spaces");
   const status = data.status ?? existing?.status ?? "active";
   if (!["active", "suspended", "revoked"].includes(status)) reject(400, "Invalid account status");
   if (existing?.id === ctx.account.id && status !== "active") reject(400, "The active administrator cannot suspend or revoke this account");
   const row = {
-    id: existing?.id || crypto.randomUUID(), name, role: existing?.role || "tester", status,
+    id: existing?.id || crypto.randomUUID(), name, role: ['owner','admin'].includes(accessLevel)?'admin':'tester',access_level:accessLevel,status,
     full_limit: data.fullLimit === undefined ? existing?.full_limit ?? null : limit(data.fullLimit),
     update_limit: data.updateLimit === undefined ? existing?.update_limit ?? null : limit(data.updateLimit),
     created_at: existing?.created_at || ctx.at, updated_at: ctx.at
   };
-  const version = (existing?.auth_version || 1) + (existing && (code !== undefined || status !== existing.status) ? 1 : 0);
+  const version = (existing?.auth_version || 1) + (existing && (code !== undefined || status !== existing.status || accessLevel!==accountRole(existing)) ? 1 : 0);
   const hash = code === undefined ? existing.code_hash : await keyedHash(env.PORTAL_PEPPER, "code:" + code);
   const oldAssignments = existing ? (await db.prepare("SELECT mod_id,full_limit,update_limit FROM portal_account_mods WHERE account_id=?").bind(existing.id).all()).results : [];
   const assignments = data.assignments ?? (existing ? oldAssignments.map(a => ({ modId: a.mod_id, fullLimit: a.full_limit, updateLimit: a.update_limit })) : [{ modId: "raider" }]);
   if (!Array.isArray(assignments) || assignments.length > 100 || new Set(assignments.map(a => a.modId)).size !== assignments.length) reject(400, "Invalid mod assignments");
   for (const assignment of assignments) { await requireMod(db, ctx.account, assignment.modId); limit(assignment.fullLimit); limit(assignment.updateLimit); }
   const statements = [
-    db.prepare("INSERT INTO portal_accounts(id,name,code_hash,role,status,auth_version,full_limit,update_limit,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,code_hash=excluded.code_hash,status=excluded.status,auth_version=excluded.auth_version,full_limit=excluded.full_limit,update_limit=excluded.update_limit,updated_at=excluded.updated_at")
-      .bind(row.id, name, hash, row.role, status, version, row.full_limit, row.update_limit, row.created_at, ctx.at),
+    db.prepare("INSERT INTO portal_accounts(id,name,code_hash,role,status,auth_version,full_limit,update_limit,created_at,updated_at,access_level) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,code_hash=excluded.code_hash,role=excluded.role,access_level=excluded.access_level,status=excluded.status,auth_version=excluded.auth_version,full_limit=excluded.full_limit,update_limit=excluded.update_limit,updated_at=excluded.updated_at")
+      .bind(row.id, name, hash, row.role, status, version, row.full_limit, row.update_limit, row.created_at, ctx.at,accessLevel),
     audit(db, ctx, !existing ? "tester_created" : (code !== undefined ? "code_changed" : (status !== existing.status ? "tester_" + status : "tester_updated")),
       "account", row, safeAccount(existing), safeAccount(row))
   ];
@@ -184,7 +191,7 @@ async function manageAccount(request, env, ctx, id) {
   }
   if (existing && version !== existing.auth_version) {
     statements.push(db.prepare("DELETE FROM portal_sessions WHERE account_id=?").bind(row.id));
-    statements.push(audit(db, ctx, "sessions_revoked", "session", row, null, null, "Account status or credential changed"));
+    statements.push(audit(db, ctx, "sessions_revoked", "session", row, null, null, "Account status, access level or credential changed"));
   }
   try { await db.batch(statements); } catch (error) {
     if (/UNIQUE constraint/i.test(error.message)) reject(409, "Username or code is already assigned");
@@ -204,10 +211,11 @@ export function easternMidnight(date) {
   }
   return new Date(guess).toISOString();
 }
-async function history(url, db) {
+async function history(url, db,ctx) {
   const p = url.searchParams;
-  const clauses = [];
-  const args = [];
+  const visibility=accountRole(ctx.account)==='owner'?'':"NOT EXISTS(SELECT 1 FROM portal_accounts p WHERE p.role='admin' AND p.id<>? AND (p.id=actor_id OR p.id=subject_id OR p.name=actor_name OR p.name=subject_name OR instr(coalesce(before_json,''),p.name)>0 OR instr(coalesce(after_json,''),p.name)>0))";
+  const clauses = visibility?[visibility]:[];
+  const args = visibility?[ctx.account.id]:[];
   const add = (sql, value) => { clauses.push(sql); args.push(value); };
   if (p.get("q")) add("instr(lower(actor_name||' '||subject_name||' '||action||' '||kind||' '||ip||' '||reason||' '||coalesce(before_json,'')||' '||coalesce(after_json,'')),lower(?))>0", p.get("q").slice(0, 200));
   for (const [key, column] of [["kind", "kind"], ["action", "action"], ["actor", "actor_name"], ["subject", "subject_name"]]) {
@@ -227,7 +235,7 @@ async function history(url, db) {
   const offset = Math.max(0, Math.min(1000000, Number(p.get("offset")) || 0));
   const rows = await db.prepare("SELECT * FROM portal_audit" + where + " ORDER BY " + sort + (p.get("export")==="1"?"":" LIMIT 50 OFFSET ?")).bind(...args,...(p.get("export")==="1"?[]:[offset])).all();
   const count = await db.prepare("SELECT count(*) total FROM portal_audit" + where).bind(...args).first();
-  const actionOptions=(await db.prepare("SELECT DISTINCT action FROM portal_audit ORDER BY action").all()).results.map(r=>r.action);
+  const actionOptions=(await db.prepare("SELECT DISTINCT action FROM portal_audit"+(visibility?" WHERE "+visibility:"")+" ORDER BY action").bind(...(visibility?[ctx.account.id]:[])).all()).results.map(r=>r.action);
   return response({ actionOptions, records: rows.results.map(row => ({ ...row, before: JSON.parse(row.before_json), after: JSON.parse(row.after_json), before_json: undefined, after_json: undefined })), total: count.total, offset });
 }
 async function secretKey(env) {
@@ -418,6 +426,7 @@ export async function handlePortal(request, env) {
     if(path.startsWith('/companion/agent/'))return await companionRoute(request,env,null,path,companionDeps);
     const ctx = await authenticate(request, env);
     const db = env.PORTAL_DB;
+    enforceAccess(ctx,path,request.method,reject);
     if(path==='/admin/manual-uploads')return await manualUploadRoute(request,env,ctx,{response,reject,body,requireMod,driveToken,audit,integration,encryptedConfig,decryptConfig});
     if(['/manuals/info','/manuals/download','/admin/manuals'].includes(path))return await manualRoute(request,env,ctx,path,{response,reject,body,requireMod,driveToken,audit,integration});
     if(path==='/alerts'||path.startsWith('/alerts/')||path==='/admin/alerts'||path.startsWith('/admin/alerts/'))return await alertRoute(request,env,ctx,path,{response,reject,body,requireMod});
@@ -471,6 +480,7 @@ export async function handlePortal(request, env) {
       if (typeof data.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(data.id) || typeof data.name !== "string" || !data.name.trim() || data.name.length > 100 || typeof data.description !== "string" || data.description.length > 1000 || !["active", "archived"].includes(data.status)) reject(400, "Invalid mod details");
       const existing = await db.prepare("SELECT * FROM portal_mods WHERE id=?").bind(data.id).first();
       const limits = Object.fromEntries(["full", "update", "ipFull", "ipUpdate"].filter(k => data.limits?.[k] !== null && data.limits?.[k] !== undefined).map(k => [k, limit(data.limits[k])]));
+      if(accountRole(ctx.account)!=='owner'&&JSON.stringify(limits)!==JSON.stringify(JSON.parse(existing?.limits_json||'{}')))reject(403,'Only the Owner can change shared download limits');
       const next = { id: data.id, name: data.name, description: data.description, status: data.status, limits };
       await db.batch([
         db.prepare("INSERT INTO portal_mods(id,name,description,status,limits_json) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,status=excluded.status,limits_json=excluded.limits_json").bind(data.id, data.name, data.description, data.status, JSON.stringify(limits)),
@@ -509,7 +519,7 @@ export async function handlePortal(request, env) {
     }
     if (path === "/admin/accounts" && request.method === "POST") return await manageAccount(request, env, ctx);
     if (/^\/admin\/accounts\/[a-f0-9-]+$/.test(path) && request.method === "PUT") return await manageAccount(request, env, ctx, path.split("/").pop());
-    if (path === "/admin/history" && request.method === "GET") return await history(url, db);
+    if (path === "/admin/history" && request.method === "GET") return await history(url, db,ctx);
     if(path==='/admin/notice-order'&&request.method==='PUT'){
       const mod=await requireMod(db,ctx.account,url.searchParams.get('mod')||'raider'),data=await body(request);
       if(!['testing','dev'].includes(data.kind)||!Array.isArray(data.ids)||data.ids.some(id=>typeof id!=='string')||new Set(data.ids).size!==data.ids.length)reject(400,'Invalid section order');
@@ -576,6 +586,7 @@ export async function handlePortal(request, env) {
       const mod = await requireMod(db, ctx.account, data.modId || "raider");
       const existing = data.id ? await db.prepare("SELECT * FROM portal_releases WHERE id=?").bind(data.id).first() : null;
       const artifacts = validateRelease(data, existing);
+      if(accountRole(ctx.account)!=='owner'&&JSON.stringify(Object.entries(artifacts).sort(([a],[b])=>a.localeCompare(b)))!==JSON.stringify(Object.entries(JSON.parse(existing?.artifacts_json||'{}')).sort(([a],[b])=>a.localeCompare(b))))reject(403,'Only the Owner can change release file configuration');
       if (data.id && !existing) reject(404, "Release not found");
       if (existing && existing.mod_id !== mod.id) reject(400, "Release belongs to a different mod");
       const id = existing?.id || crypto.randomUUID();
