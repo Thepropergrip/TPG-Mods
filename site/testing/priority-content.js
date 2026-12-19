@@ -34,7 +34,7 @@ export const COLORS=[...STANDARD_COLORS,...EARTH_COLORS];
 export const BULLETS = [
   ['disc','Solid dot'],['circle','Open circle'],['square','Square'],['dash','Dash'],
   ['check','Check mark'],['arrow','Arrow'],['diamond','Diamond'],['star','Star'],
-  ['tolun','Tolun AP · points right'],['mam-l','MAM-L · upright'],['number','Numbered list']
+  ['tolun','Tolun AP · points right'],['mam-l','MAM-L · upright'],['small-airburst','Small airburst'],['number','Numbered list']
 ].map(([id,name])=>({id,name}));
 export const escapeText = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function colorId(value) {

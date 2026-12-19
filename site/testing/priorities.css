@@ -22,6 +22,10 @@
 .bullet-tolun>li,.bullet-mam-l>li{position:relative;min-height:30px}
 .bullet-tolun>li:before,.bullet-mam-l>li:before{content:'';display:block;position:absolute;left:-41px;top:0;width:36px;height:28px;background:url('/testing/assets/bullets/tolun-ap.png') center/contain no-repeat}
 .bullet-mam-l>li:before{background-image:url('/testing/assets/bullets/mam-l.png');transform:rotate(-90deg);width:36px;height:22px;top:3px}
+.title-marker-small-airburst{flex-basis:36px;width:36px;height:36px;margin-top:-4px;background:url('/testing/assets/bullets/small-airburst.png') center/contain no-repeat}
+.bullet-small-airburst{list-style:none;padding-left:40px}
+.bullet-small-airburst>li{position:relative;min-height:30px}
+.bullet-small-airburst>li:before{content:'';display:block;position:absolute;left:-41px;top:-4px;width:36px;height:36px;background:url('/testing/assets/bullets/small-airburst.png') center/contain no-repeat}
 .notice-admin{margin-top:22px}
 #priority-form,#dev-form{margin:0;padding:0;border:0}
 .notice-editor{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}
