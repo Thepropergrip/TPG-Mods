@@ -213,7 +213,7 @@ export function easternMidnight(date) {
 }
 async function history(url, db,ctx) {
   const p = url.searchParams;
-  const visibility=accountRole(ctx.account)==='owner'?'':"NOT EXISTS(SELECT 1 FROM portal_accounts p WHERE p.role='admin' AND p.id<>? AND (p.id=actor_id OR p.id=subject_id OR p.name=actor_name OR p.name=subject_name OR instr(coalesce(before_json,''),p.name)>0 OR instr(coalesce(after_json,''),p.name)>0))";
+  const visibility=accountRole(ctx.account)==='owner'?'':"NOT EXISTS(SELECT 1 FROM portal_accounts p WHERE p.role='admin' AND p.id<>? AND (p.id=actor_id OR p.id=subject_id OR p.name=actor_name OR p.name=subject_name OR EXISTS(SELECT 1 FROM json_tree(coalesce(before_json,'null')) j WHERE j.type='text' AND j.value IN (p.name,p.id)) OR EXISTS(SELECT 1 FROM json_tree(coalesce(after_json,'null')) j WHERE j.type='text' AND j.value IN (p.name,p.id))))";
   const clauses = visibility?[visibility]:[];
   const args = visibility?[ctx.account.id]:[];
   const add = (sql, value) => { clauses.push(sql); args.push(value); };
