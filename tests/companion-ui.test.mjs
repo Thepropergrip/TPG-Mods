@@ -4,7 +4,7 @@ import {mountCompanion} from '../site/testing/companion.js';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 // Small DOM adapter exercises the actual asynchronous portal controller, including
 // responses arriving after a new task replaces the previous one.
-function fixture(mode='kneeboard'){
+function fixture(mode='kneeboard',separateMaintenance=false){
  const originals={navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator'),window:globalThis.window,confirm:globalThis.confirm,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval};
  Object.defineProperty(globalThis,'navigator',{value:{userAgent:'Windows'},configurable:true});
  const navigations=[],timers=new Map();let timerId=0;
@@ -13,7 +13,8 @@ function fixture(mode='kneeboard'){
  globalThis.setInterval=callback=>{timers.set(++timerId,callback);return timerId;};globalThis.clearInterval=id=>timers.delete(id);
  const nodes=new Map(),node=selector=>{if(!nodes.has(selector))nodes.set(selector,{hidden:false,disabled:true,value:'',textContent:'',innerHTML:'',classList:{toggle(){}},querySelector(){return null;},querySelectorAll(){return [];},addEventListener(){},setAttribute(){},dataset:{}});return nodes.get(selector);};
  const commands=(mode==='mod'?['apply']:['add','overwrite']).map(command=>({...node(command),dataset:{helperCommand:command}}));
- const container={isConnected:true,innerHTML:'',querySelector:node,querySelectorAll:selector=>selector==='[data-helper-command]'?commands:[],closest:()=>null};
+ let maintenanceMoved=false;const maintenanceContainer=separateMaintenance?{append(){maintenanceMoved=true;},querySelector:node}:null;
+ const container={isConnected:true,innerHTML:'',querySelector:selector=>maintenanceMoved&&selector==='[data-helper-uninstall]'?null:node(selector),querySelectorAll:selector=>selector==='[data-helper-command]'?commands:[],closest:()=>null};
  let count=0,report={stage:'waiting',report:{}},deferred,commandWait;
  const sent=[],created=[];let createError,commandError;
  const api=async(path,options)=>{
@@ -22,7 +23,7 @@ function fixture(mode='kneeboard'){
   if(deferred){const pending=deferred;deferred=null;return pending;}
   return report;
  };
- const state=mountCompanion(container,{api,modId:'raider',mode,releases:[{version:'0.49.16'}]});
+ const state=mountCompanion(container,{api,modId:'raider',mode,releases:[{version:'0.49.16'}],maintenanceContainer});
  return {container,state,node,commands,navigations,sent,created,failCreate(error){createError=error;},failCommand(error){commandError=error;},get count(){return count;},set report(value){report=value;},defer(value){deferred=value;},deferCommand(value){commandWait=value;},poll:()=>Array.from(timers.values()).at(-1)?.(),restore(){state.dispose();Object.defineProperty(globalThis,'navigator',originals.navigator);globalThis.window=originals.window;globalThis.confirm=originals.confirm;globalThis.setInterval=originals.setInterval;globalThis.clearInterval=originals.clearInterval;}};
 }
 test('kneeboard add and overwrite become available after a check and stay visible',async()=>{
@@ -146,4 +147,8 @@ test('a lost status connection after sending an action retries status without st
 });
 test('a pending reopen timeout keeps the saved results and sends no installation action',async()=>{
  const f=fixture(),now=Date.now;try{await tick();f.report={stage:'analyzed',report:{toolClosed:true,rows:[{path:'a.png',status:'missing',bytes:1}]}};await f.poll();await f.commands[0].onclick();Date.now=()=>now()+6*60000;f.report={stage:'waiting',report:{}};await f.poll();assert.equal(f.state.busy,false);assert.equal(f.commands[0].disabled,false);assert.equal(f.node('[data-helper-result]').hidden,false);assert.equal(f.sent.filter(x=>x.command==='add').length,0);assert.match(f.node('[data-helper-status]').textContent,/did not connect in time/);}finally{Date.now=now;f.restore();}
+});
+
+test('the kneeboard footer keeps uninstall wired after moving below regular downloads',async()=>{
+ const f=fixture('kneeboard',true);try{await tick();let prevented=false;await f.node('[data-helper-uninstall]').onclick({preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.ok(f.navigations.includes('tpg-raider://uninstall'));assert.ok(!f.sent.some(s=>['add','overwrite','apply'].includes(s.command)));}finally{f.restore();}
 });
