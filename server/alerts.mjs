@@ -1,3 +1,4 @@
+import {accountRole} from './access.mjs';
 import {cleanNotice} from './notices.mjs';
 const decode=row=>({id:row.id,title:row.title,text:row.body_text,titleColor:row.title_color,titleBullet:row.title_bullet,document:JSON.parse(row.document_json),modIds:row.mod_ids_json===null?null:JSON.parse(row.mod_ids_json),accountIds:row.account_ids_json===null?null:JSON.parse(row.account_ids_json),revision:row.revision,createdAt:row.created_at,updatedAt:row.updated_at,updatedBy:row.updated_by});
 const visible=(row,accountId,modId)=>(row.mod_ids_json===null||JSON.parse(row.mod_ids_json).includes(modId))&&(row.account_ids_json===null||JSON.parse(row.account_ids_json).includes(accountId));
@@ -27,8 +28,8 @@ export async function alertRoute(request,env,ctx,path,{response,reject,body,requ
  if(!id&&method==='GET'){
   const rows=(await db.prepare('SELECT * FROM portal_alerts WHERE deleted_at IS NULL ORDER BY created_at DESC,id').all()).results;
   const mods=(await db.prepare('SELECT id,name,status FROM portal_mods ORDER BY name').all()).results;
-  const accounts=(await db.prepare('SELECT id,name,role,status FROM portal_accounts ORDER BY name').all()).results;
-  return response({alerts:rows.map(decode),mods,accounts});
+  const accounts=(await db.prepare('SELECT id,name,role,access_level,status FROM portal_accounts ORDER BY name').all()).results;
+  return response({alerts:rows.map(decode),mods,accounts:accounts.map(({access_level,...a})=>({...a,role:accountRole({...a,access_level})}))});
  }
  const row=id?await db.prepare('SELECT * FROM portal_alerts WHERE id=? AND deleted_at IS NULL').bind(id).first():null;
  if(id&&!row)reject(404,'Alert not found');
