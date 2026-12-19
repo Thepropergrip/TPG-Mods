@@ -120,9 +120,9 @@
     <section id="integration-view" data-view hidden>
       <div class="greeting"><div><div class="eyebrow">Administration</div><h1>Google Drive connection</h1><p>Authorize the portal to retrieve selected private release files.</p></div></div>
       <div class="panel padded"><p id="drive-status"></p><p class="small" id="drive-redirect"></p>
-        <p class="small">The server identity can read files in the testing resources folder. Testers receive authenticated downloads through this portal.</p><details><summary>Advanced · OAuth connection settings</summary><form id="drive-form"><div class="field"><label for="drive-client">Google OAuth client ID</label><input id="drive-client" autocomplete="off" required></div><div class="field"><label for="drive-secret">Google OAuth client secret</label><input id="drive-secret" type="password" autocomplete="off" required></div><button class="btn" type="submit">Save connection settings</button></form>
-        <button class="btn primary" id="connect-drive">Authorize Google Drive</button>
-        <p class="small">Credentials are encrypted on the server. Google authorization is performed by the administrator.</p></details>
+        <p class="small">The server identity can read files in the testing resources folder. Testers receive authenticated downloads through this portal.</p><details><summary>PDF uploads · Google connection settings</summary><form id="drive-form"><div class="field"><label for="drive-client">Google OAuth client ID</label><input id="drive-client" autocomplete="off" required></div><div class="field"><label for="drive-secret">Google OAuth client secret</label><input id="drive-secret" type="password" autocomplete="off" required></div><button class="btn" type="submit">Save connection settings</button></form>
+        <p id="drive-upload-status"></p><button class="btn primary" id="connect-drive">Connect Google Drive uploads</button>
+        <p class="small">The existing read-only download connection is preserved. Upload authorization only covers files created by this portal. Credentials are encrypted on the server.</p></details>
       </div>
     </section>
     <footer class="footer"><span>TPG Mods · Closed testing</span><span>Private tester access</span><a href="/">Public site</a></footer>

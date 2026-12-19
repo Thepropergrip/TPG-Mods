@@ -1,5 +1,6 @@
 import {issueRoute} from './issues.mjs';
 import {manualRoute} from './manuals.mjs';
+import {manualUploadRoute} from './manual-uploads.mjs';
 import {alertRoute} from './alerts.mjs';
 import {portalHelper} from './helper-files.mjs';
 import {availableArtifacts} from './helper-security.mjs';
@@ -241,7 +242,10 @@ async function encryptedConfig(env, value) {
 async function integration(env) {
   const saved = await env.PORTAL_DB.prepare("SELECT encrypted_config FROM portal_integration WHERE id=1").first();
   if (!saved) return {};
-  const value = JSON.parse(saved.encrypted_config);
+  return decryptConfig(env,saved.encrypted_config);
+}
+async function decryptConfig(env,encrypted) {
+  const value = JSON.parse(encrypted);
   const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(value.iv) }, await secretKey(env), new Uint8Array(value.data));
   return JSON.parse(new TextDecoder().decode(raw));
 }
@@ -249,9 +253,9 @@ async function saveIntegration(env, config) {
   await env.PORTAL_DB.prepare("INSERT INTO portal_integration(id,encrypted_config,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET encrypted_config=excluded.encrypted_config,updated_at=excluded.updated_at")
     .bind(await encryptedConfig(env, config), new Date().toISOString()).run();
 }
-async function driveToken(env) {
+async function driveToken(env,upload=false) {
   const config = await integration(env);
-  if (config.serviceAccount) {
+  if (config.serviceAccount&&!upload) {
     const sa = config.serviceAccount;
     const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
     const now = Math.floor(Date.now() / 1000);
@@ -265,7 +269,7 @@ async function driveToken(env) {
     if (!result.ok || !value.access_token) reject(503, "Drive service authorization needs attention");
     return value.access_token;
   }
-  if (!config.refreshToken) reject(503, "Drive is not connected");
+  if (!config.refreshToken) reject(503, upload ? "Connect Google Drive uploads first" : "Drive is not connected");
   const result = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: config.refreshToken, grant_type: "refresh_token" })
   });
@@ -275,18 +279,19 @@ async function driveToken(env) {
 }
 async function driveRoute(request, env, ctx, path) {
   const config = await integration(env);
-  if (path === "/drive/status" && request.method === "GET") return response({ configured: !!(config.clientId || config.serviceAccount), connected: !!(config.refreshToken || config.serviceAccount), method: config.serviceAccount ? "service-account" : "oauth", serviceEmail: config.serviceAccount?.client_email || "", redirectUri: (env.PORTAL_ORIGIN || new URL(request.url).origin) + ROOT + "/drive/callback" });
+  if (path === "/drive/status" && request.method === "GET") return response({ configured: !!(config.clientId || config.serviceAccount), connected: !!(config.refreshToken || config.serviceAccount), uploadConfigured:!!config.clientId,uploadConnected:!!config.refreshToken, method: config.serviceAccount ? "service-account" : "oauth", serviceEmail: config.serviceAccount?.client_email || "", redirectUri: (env.PORTAL_ORIGIN || new URL(request.url).origin) + ROOT + "/drive/callback" });
   if (path === "/drive/service-account" && request.method === "PUT") {
     const data = await body(request), sa = data.serviceAccount;
     if (!sa || typeof sa.client_email !== "string" || !/^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$/.test(sa.client_email) || typeof sa.private_key !== "string" || !sa.private_key.startsWith("-----BEGIN PRIVATE KEY-----") || sa.private_key.length > 8000) reject(400, "Invalid service account settings");
-    await saveIntegration(env, { serviceAccount: { client_email: sa.client_email, private_key: sa.private_key } });
+    await saveIntegration(env, { ...config,serviceAccount: { client_email: sa.client_email, private_key: sa.private_key } });
     await audit(env.PORTAL_DB, ctx, "drive_connected", "integration", ctx.account, null, { method: "service-account", serviceEmail: sa.client_email }).run();
     return response({ connected: true });
   }
   if (path === "/drive/config" && request.method === "PUT") {
     const data = await body(request);
     if (!/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/.test(data.clientId || "") || typeof data.clientSecret !== "string" || data.clientSecret.length < 10 || data.clientSecret.length > 300) reject(400, "Invalid Google OAuth client settings");
-    await saveIntegration(env, { clientId: data.clientId, clientSecret: data.clientSecret });
+    const {refreshToken,...preserved}=config;
+    await saveIntegration(env, { ...preserved,clientId: data.clientId, clientSecret: data.clientSecret });
     await audit(env.PORTAL_DB, ctx, "drive_oauth_configured", "integration", ctx.account, null, { configured: true }, "OAuth credentials updated; authorization required").run();
     return response({ configured: true });
   }
@@ -318,7 +323,7 @@ async function driveRoute(request, env, ctx, path) {
     if (!tokenResponse.ok || !tokens.refresh_token) reject(400, "Google connection needs to be authorized again");
     await saveIntegration(env, { ...config, refreshToken: tokens.refresh_token });
     await audit(env.PORTAL_DB, ctx, "drive_connected", "integration", ctx.account, null, { connected: true }).run();
-    return new Response(null, { status: 303, headers: { Location: "/testing/#integration", "Cache-Control": "no-store" } });
+    return new Response(null, { status: 303, headers: { Location: "/testing/#content", "Cache-Control": "no-store" } });
   }
   reject(404, "Not found");
 }
@@ -413,7 +418,8 @@ export async function handlePortal(request, env) {
     if(path.startsWith('/companion/agent/'))return await companionRoute(request,env,null,path,companionDeps);
     const ctx = await authenticate(request, env);
     const db = env.PORTAL_DB;
-    if(['/manuals/info','/manuals/download','/admin/manuals'].includes(path))return await manualRoute(request,env,ctx,path,{response,reject,body,requireMod,driveToken,audit});
+    if(path==='/admin/manual-uploads')return await manualUploadRoute(request,env,ctx,{response,reject,body,requireMod,driveToken,audit,integration,encryptedConfig,decryptConfig});
+    if(['/manuals/info','/manuals/download','/admin/manuals'].includes(path))return await manualRoute(request,env,ctx,path,{response,reject,body,requireMod,driveToken,audit,integration});
     if(path==='/alerts'||path.startsWith('/alerts/')||path==='/admin/alerts'||path.startsWith('/admin/alerts/'))return await alertRoute(request,env,ctx,path,{response,reject,body,requireMod});
     if(path.startsWith('/companion/'))return await companionRoute(request,env,ctx,path,companionDeps);
     if (path === "/me" && request.method === "GET") return response({ account: safeAccount(ctx.account), csrf: ctx.session.csrf });

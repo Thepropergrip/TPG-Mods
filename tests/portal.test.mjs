@@ -638,3 +638,56 @@ test('private manuals publish separately from releases, enforce admin/mod access
  outage=true;const unavailable=await(await f.call('/admin/manuals','GET',undefined,admin)).json();assert.ok(unavailable.warning);assert.equal(unavailable.manual.driveId,file.id);assert.equal((await f.call('/manuals/download','GET',undefined,tester)).status,502);
  assert.equal((await f.db.prepare('SELECT count(*) n FROM portal_releases').first()).n,0);assert.equal((await f.db.prepare("SELECT count(*) n FROM portal_audit WHERE action='manual_published'").first()).n,1);
 });
+test('manual uploads are admin-only, resumable, private, encrypted, and publish only after a complete upload', async t=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ const path='/admin/manual-uploads?mod=raider',pdf=new Uint8Array(4*1024*1024+137);pdf.set(new TextEncoder().encode('%PDF-1.7\n'));
+ assert.equal((await f.call(path,'POST',{filename:'Manual.pdf',size:pdf.length},tester)).status,403);
+ assert.equal((await f.call(path,'POST',{filename:'Manual.pdf',size:pdf.length},admin)).status,409);
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const privateKey='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64')+'\n-----END PRIVATE KEY-----';
+ const config={serviceAccount:{client_email:'portal-reader@fixture-project.iam.gserviceaccount.com',private_key:privateKey}};
+ const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(f.env.PORTAL_PEPPER+':integration')),'AES-GCM',false,['encrypt']);
+ const save=async value=>{const iv=crypto.getRandomValues(new Uint8Array(12)),encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(value)));await f.db.prepare('INSERT OR REPLACE INTO portal_integration(id,encrypted_config,updated_at) VALUES(1,?,?)').bind(JSON.stringify({iv:[...iv],data:[...new Uint8Array(encrypted)]}),new Date().toISOString()).run();};
+ await save(config);
+ assert.equal((await f.call('/drive/config','PUT',{clientId:'fixture.apps.googleusercontent.com',clientSecret:'fixture-secret-123'},admin)).status,200);
+ const status=await(await f.call('/drive/status','GET',undefined,admin)).json();assert.equal(status.method,'service-account');assert.equal(status.connected,true);assert.equal(status.uploadConfigured,true);assert.equal(status.uploadConnected,false);
+ await save({...config,clientId:'fixture.apps.googleusercontent.com',clientSecret:'fixture-secret-123',refreshToken:'fixture-refresh'});
+ const sha=Buffer.from(await crypto.subtle.digest('SHA-256',pdf)).toString('hex'),folderId='fixture-upload-folder',fileId='fixture-uploaded-pdf';
+ let received=0,loseResponse=false,privateFolder=true,shared=false;
+ const original=globalThis.fetch;t.after(()=>{globalThis.fetch=original});
+ globalThis.fetch=async(input,options={})=>{const url=String(input);
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:options.body.get('assertion')?'fixture-reader':'fixture-uploader'});
+  if(url.includes('/upload/drive/')){
+   assert.equal(options.headers.Authorization,'Bearer fixture-uploader');
+   if(options.method==='POST')return new Response(null,{headers:{Location:'https://www.googleapis.com/upload/drive/v3/files?upload_id=fixture-sensitive-session'}});
+   const range=options.headers['Content-Range'];if(!range.startsWith('bytes */')){const offset=Number(range.match(/^bytes (\d+)/)[1]);assert.equal(offset,received);const chunk=new Uint8Array(options.body);assert.deepEqual(chunk,pdf.slice(offset,offset+chunk.length));received+=chunk.length;if(loseResponse){loseResponse=false;throw Error('Connection interrupted');}}
+   return received===pdf.length?Response.json({id:fileId}):new Response(null,{status:308,headers:received?{Range:'bytes=0-'+(received-1)}:{}});
+  }
+  if(url.endsWith('/permissions?sendNotificationEmail=false')){const grant=JSON.parse(options.body);assert.equal(grant.role,'reader');assert.equal(grant.emailAddress,config.serviceAccount.client_email);shared=true;return Response.json({id:'reader-permission'});}
+  if(url.includes('/files?fields=id')&&options.method==='POST')return Response.json({id:folderId});
+  if(url.includes('/files/'+folderId))return Response.json({id:folderId,permissions:[{type:privateFolder?'user':'anyone',role:'reader'}]});
+  if(url.includes('/files/'+fileId))return Response.json({id:fileId,name:'Manual.pdf',size:String(pdf.length),mimeType:'application/pdf',sha256Checksum:sha,parents:[folderId],permissions:[{type:'user',role:'owner'},{type:'user',role:'reader'}]});
+  if(url.includes('/files?'))return Response.json({files:[]});
+  throw Error('Unexpected fixture request');
+ };
+ for(const bad of [{filename:'bad.txt',size:100},{filename:'../Manual.pdf',size:100},{filename:'Manual.pdf',size:536870913}])assert.equal((await f.call(path,'POST',bad,admin)).status,400);
+ const start=await f.call(path,'POST',{filename:'Manual.pdf',size:pdf.length},admin);assert.equal(start.status,201);const job=await start.json();assert.equal(shared,true);
+ const saved=await f.db.prepare('SELECT * FROM portal_manual_uploads WHERE id=?').bind(job.id).first();assert.ok(!saved.session_encrypted.includes('fixture-sensitive-session'));assert.ok(!JSON.stringify(job).includes('upload_id'));
+ const raw=async(offset,bytes,extra={})=>handlePortal(new Request('https://portal.test/testing/api'+path+'&id='+job.id+'&offset='+offset,{method:'PUT',headers:{Origin:f.env.PORTAL_ORIGIN,Cookie:admin.cookie,'X-Portal-CSRF':admin.csrf,...extra},body:bytes}),f.env);
+ assert.equal((await raw(0,pdf.slice(0,job.chunkSize),{'X-Portal-CSRF':'bad'})).status,403);
+ assert.equal((await raw(0,new Uint8Array(job.chunkSize+1))).status,413);
+ assert.equal((await raw(0,pdf.slice(0,8))).status,400);
+ const invalid=new Uint8Array(job.chunkSize);assert.equal((await raw(0,invalid)).status,400);
+ assert.equal((await f.call(path+'&id='+job.id,'GET',undefined,tester)).status,403);
+ assert.equal((await f.call('/manuals/info','GET',undefined,tester)).status,200);assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual,null);
+ loseResponse=true;assert.equal((await raw(0,pdf.slice(0,job.chunkSize))).status,500);
+ const retry=await(await raw(0,pdf.slice(0,job.chunkSize))).json();assert.equal(retry.uploaded,job.chunkSize);assert.equal(received,job.chunkSize);
+ const complete=await(await raw(job.chunkSize,pdf.slice(job.chunkSize))).json();assert.equal(complete.complete,true);assert.equal(complete.driveId,fileId);
+ assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual,null);
+ assert.equal((await f.call('/admin/manuals','PUT',{driveId:fileId,lastUpdated:'2026-12-18',revision:0},admin)).status,200);
+ assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual.sha256,sha);
+ privateFolder=false;assert.equal((await f.call(path,'POST',{filename:'Manual.pdf',size:pdf.length},admin)).status,409);
+ assert.equal((await f.call(path+'&id='+job.id,'DELETE',undefined,admin)).status,200);assert.equal((await f.call(path+'&id='+job.id,'GET',undefined,admin)).status,404);
+ assert.equal((await(await f.call('/manuals/info','GET',undefined,tester)).json()).manual.sha256,sha);
+ const audit=JSON.stringify((await f.db.prepare('SELECT * FROM portal_audit').all()).results);assert.ok(!audit.includes('fixture-refresh'));assert.ok(!audit.includes('fixture-sensitive-session'));assert.ok(audit.includes('manual_uploaded'));
+});

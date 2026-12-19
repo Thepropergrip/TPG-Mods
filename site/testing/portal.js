@@ -39,8 +39,8 @@ function message(value, error = false) {
 async function api(path, options = {}) {
   const method = options.method || "GET";
   const res = await fetch("/testing/api" + path, {
-    method, credentials: "same-origin", headers: { "Content-Type": "application/json", ...(method !== "GET" ? { "X-Portal-CSRF": csrf || "" } : {}) },
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) })
+    method, credentials: "same-origin", headers: { "Content-Type": options.raw ? "application/pdf" : "application/json", ...(method !== "GET" ? { "X-Portal-CSRF": csrf || "" } : {}) },
+    ...(options.body === undefined ? {} : { body: options.raw ? options.body : JSON.stringify(options.body) })
   });
   const value = await res.json().catch(() => ({ error: "Request failed" }));
   if (!res.ok) {
@@ -169,8 +169,8 @@ async function navigate() {
       const drive = await api("/drive/status");
       $("#drive-status").textContent = drive.connected ? "Google Drive connected" + (drive.serviceEmail ? " · " + drive.serviceEmail : "") : (drive.configured ? "OAuth settings saved. Authorization required." : "Google Drive connection is not configured.");
       $("#drive-redirect").textContent = "Authorized redirect URI · " + drive.redirectUri;
-      $("#connect-drive").disabled = !drive.configured || drive.method === "service-account";
-      $("#drive-redirect").hidden = drive.method === "service-account";
+      $("#connect-drive").disabled = !drive.uploadConfigured;
+      $("#drive-redirect").hidden = false;$("#drive-upload-status").textContent=drive.uploadConnected?"PDF uploads connected":"PDF uploads need a one-time Google connection.";
     }
   } catch (error) { message(error.message, true); }
 }
