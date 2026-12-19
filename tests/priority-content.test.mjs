@@ -10,3 +10,14 @@ test('priority renderer escapes markup and only renders named formats and fixed 
  assert.equal(documentText(plainDocument('First line\n\nLast -J -J')),'First line\n\nLast -J -J');
  assert.ok(titleMarkerHTML('tolun').includes('title-marker-tolun'));assert.ok(titleMarkerHTML('mam-l').includes('title-marker-mam-l'));assert.ok(titleMarkerHTML('small-airburst').includes('title-marker-small-airburst'));assert.ok(documentHTML({version:1,blocks:[{type:'li',bullet:'small-airburst',runs:[{text:'Airburst detail'}]}]}).includes('bullet-small-airburst'));assert.equal(titleMarkerHTML(''),'');assert.throws(()=>titleMarkerHTML('" onclick="bad'));
 });
+
+test('inline markers render safely in repeated title and text positions and preserve bounded documents',async()=>{
+ const {inlineMarkerHTML,titleHTML,titleLength}=await import('../site/testing/priority-content.js');
+ const title='[[small-airburst]] Start [[tolun]] middle [[mam-l]]';
+ assert.equal((titleHTML(title).match(/data-inline-marker=/g)||[]).length,3);assert.ok(titleHTML(title).startsWith('<span'));assert.ok(titleHTML(title).includes('Start '));assert.ok(titleHTML('<img onerror=bad> [[unknown]]').includes('&lt;img'));assert.throws(()=>inlineMarkerHTML('url(https://bad.test)'));
+ assert.equal(titleLength('[[tolun]]abc[[mam-l]]'),5);
+ const value={version:1,blocks:[{type:'p',runs:[{marker:'small-airburst'},{text:' beginning ',bold:true},{marker:'tolun'},{text:' middle '},{marker:'mam-l'},{marker:'small-airburst'}]}]};
+ const clean=validateDocument(value);assert.deepEqual(clean,value);assert.equal((documentHTML(clean).match(/data-inline-marker=/g)||[]).length,4);assert.ok(documentText(clean).includes('[[tolun]] middle [[mam-l]]'));
+ for(const run of [{marker:'evil'},{marker:'number'},{marker:'tolun',text:'ambiguous'},{marker:{url:'bad'}}])assert.throws(()=>validateDocument({version:1,blocks:[{type:'p',runs:[run]}]}));
+ assert.throws(()=>validateDocument({version:1,blocks:[{type:'p',runs:Array.from({length:1501},()=>({marker:'tolun'}))}]}));
+});

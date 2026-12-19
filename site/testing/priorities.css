@@ -144,3 +144,13 @@
 .alert-banner .rich-content p,.alert-banner .rich-content h3{max-width:none;margin-left:auto;margin-right:auto}
 .content-mod-heading{margin:32px 0 18px;padding-top:24px;border-top:2px solid var(--line);align-items:center}.content-mod-heading h2{margin-bottom:4px}.content-mod-heading p{margin:0}.content-mod-heading .field{margin:0;min-width:260px}
 #alerts-admin{margin-top:0}
+/* Inline markers are selectable atomic objects in titles and rich text. */
+.inline-marker{display:inline-block;vertical-align:middle;line-height:1;width:1.4em;height:1.4em;text-align:center;white-space:nowrap;user-select:all;overflow:hidden}
+.inline-marker-tolun,.inline-marker-mam-l,.inline-marker-small-airburst{width:2em;height:1.8em;background:url('/testing/assets/bullets/tolun-ap.png') center/contain no-repeat}
+.inline-marker-mam-l{background-image:url('/testing/assets/bullets/mam-l.png');transform:rotate(-90deg)}
+.inline-marker-small-airburst{background-image:url('/testing/assets/bullets/small-airburst.png')}
+.notice-title-editor{display:block;flex:1;min-width:0;min-height:44px;width:100%;padding:9px 12px;background:#fff;border:1px solid #c8cec2;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600;line-height:1.55}
+.notice-title-editor:focus{outline:2px solid #c38b2e;outline-offset:2px}.notice-title-editor .inline-marker{cursor:default}.notice-title-entry>[data-title]{flex:1;width:100%;min-width:0}
+.alert-banner.is-new{border-color:#cf4945;background:#fff0ee;box-shadow:0 0 12px #cf494526}
+.alert-banner.is-acknowledged .inline-marker{filter:grayscale(1);opacity:.55}
+.notice-admin-row .notice-summary{max-height:100px;overflow:auto;font-size:13px}.notice-summary p,.notice-summary .rich-list{margin:4px 0}

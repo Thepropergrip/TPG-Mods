@@ -603,3 +603,15 @@ test('All Alerts include future portals/accounts and one acknowledgment follows 
  await f.db.prepare("INSERT INTO portal_account_mods(account_id,mod_id) VALUES('future-tester','future-mod')").run();
  const future=await f.signIn('FutureTesterCode123');r=await(await f.call('/alerts?mod=future-mod','GET',undefined,future)).json();assert.equal(r.alerts.length,1);assert.equal(r.alerts[0].acknowledged,false);
 });
+
+test('inline title and body markers persist through Alerts and per-mod notices without changing acknowledgment versions on read',async()=>{
+ const f=await fixture(),admin=await f.signIn(ADMIN),tester=await f.signIn(TESTER);
+ const title='[[small-airburst]] Start [[tolun]] middle [[mam-l]]',document={version:1,blocks:[{type:'p',runs:[{marker:'tolun'},{text:' Detail ',color:'red'},{marker:'small-airburst'}]}]},value={title,document};
+ const alert=await(await f.call('/admin/alerts','POST',value,admin)).json();assert.equal(alert.alert.title,title);assert.deepEqual(alert.alert.document,document);
+ const visible=await(await f.call('/alerts','GET',undefined,tester)).json();assert.equal(visible.alerts[0].title,title);assert.deepEqual(visible.alerts[0].document,document);assert.equal(visible.alerts[0].revision,1);
+ for(const kind of ['testing','dev']){const saved=await f.call('/admin/notice-cards','POST',{kind,...value},admin);assert.equal(saved.status,200);}
+ const portal=await(await f.call('/portal','GET',undefined,tester)).json();for(const cards of[portal.testingSections,portal.devSections]){assert.equal(cards[0].title,title);assert.deepEqual(cards[0].document,document);}
+ assert.equal((await f.call('/admin/alerts','POST',{...value,title:'a'.repeat(161)},admin)).status,400);
+ assert.equal((await f.call('/admin/alerts','POST',{...value,document:{version:1,blocks:[{type:'p',runs:[{marker:'url(bad)'}]}]}},admin)).status,400);
+ const many=await f.call('/admin/alerts','POST',{...value,title:'[[tolun]]'.repeat(160)},admin);assert.equal(many.status,201);
+});

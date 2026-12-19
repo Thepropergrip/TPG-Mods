@@ -1,6 +1,6 @@
-import {escapeText as text,documentHTML,titleMarkerHTML} from './priority-content.js';
+import {escapeText as text,documentHTML,titleMarkerHTML,titleHTML} from './priority-content.js';
 import {mountPriorityEditor} from './priority-editor.js';
-function content(alert){return '<h3 class="notice-title '+(alert.titleColor?'text-color-'+alert.titleColor:'')+'">'+titleMarkerHTML(alert.titleBullet)+'<span>'+text(alert.title||'Alert')+'</span></h3><div class="rich-content">'+documentHTML(alert.document)+'</div>';}
+function content(alert){return '<h3 class="notice-title '+(alert.titleColor?'text-color-'+alert.titleColor:'')+'">'+titleMarkerHTML(alert.titleBullet)+'<span>'+titleHTML(alert.title||'Alert')+'</span></h3><div class="rich-content">'+documentHTML(alert.document)+'</div>';}
 export async function renderAlerts(root,{api,modId}){
  root.replaceChildren();root.hidden=true;if(!modId)return;
  const {alerts}=await api('/alerts?mod='+encodeURIComponent(modId));

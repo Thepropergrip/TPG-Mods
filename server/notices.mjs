@@ -1,4 +1,4 @@
-import {colorId,titleBulletId,plainDocument,validateDocument,documentText} from '../site/testing/priority-content.js';
+import {colorId,titleBulletId,plainDocument,validateDocument,documentText,titleLength} from '../site/testing/priority-content.js';
 
 export async function readNotices(db,mod) {
   const rows=(await db.prepare('SELECT * FROM portal_notices WHERE mod_id=?').bind(mod.id).all()).results;
@@ -23,8 +23,8 @@ export function cleanNotice(data,kind) {
   const title=legacy?data.priorityTitle:data.title;
   const rawText=legacy?data.priorityText:data.text;
   const document=legacy?data.priorityDocument:data.document;
-  if(typeof title!=='string'||title.length>160)throw Error('Use a title of at most 160 characters');
-  if(rawText!==undefined&&(typeof rawText!=='string'||rawText.length>6000))throw Error('Use at most 6,000 characters');
+  if(typeof title!=='string'||title.length>4000||titleLength(title)>160)throw Error('Use a title of at most 160 characters');
+  if(rawText!==undefined&&(typeof rawText!=='string'||rawText.length>(document?40000:6000)))throw Error('Use at most 6,000 characters');
   const clean=validateDocument(document??plainDocument(rawText??''));
   const text=documentText(clean);
   if(!title.trim()&&!text.trim())throw Error('Add a title or instructions');

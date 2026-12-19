@@ -52,6 +52,18 @@ export function titleMarkerHTML(value){
   const symbols={disc:'•',circle:'○',square:'▪',dash:'–',check:'✓',arrow:'➜',diamond:'◆',star:'★'};
   return '<span aria-hidden="true" class="notice-title-marker title-marker-'+id+'">'+(symbols[id]||'')+'</span>';
 }
+export function inlineMarkerHTML(value){
+  const id=titleBulletId(value);if(!id)throw Error('Choose a marker');
+  const symbols={disc:'•',circle:'○',square:'▪',dash:'–',check:'✓',arrow:'➜',diamond:'◆',star:'★'};
+  const name=BULLETS.find(b=>b.id===id).name;
+  return '<span class="inline-marker inline-marker-'+id+'" data-inline-marker="'+id+'" contenteditable="false" role="img" aria-label="'+escapeText(name)+'">'+(symbols[id]||'')+'</span>';
+}
+const markerToken=/\[\[(disc|circle|square|dash|check|arrow|diamond|star|tolun|mam-l|small-airburst)\]\]/g;
+export function titleHTML(value=''){
+  let html='',offset=0;for(const match of String(value).matchAll(markerToken)){html+=escapeText(value.slice(offset,match.index))+inlineMarkerHTML(match[1]);offset=match.index+match[0].length;}
+  return html+escapeText(String(value).slice(offset));
+}
+export const titleLength=value=>String(value).replace(markerToken,'\ufffc').length;
 export function plainDocument(text='') {
   return {version:1,blocks:String(text).split('\n').map(line=>({type:'p',runs:[{text:line}]}))};
 }
@@ -62,6 +74,11 @@ export function validateDocument(value) {
   const blocks=value.blocks.map(block=>{
     if(!block||!['p','h3','li'].includes(block.type)||!Array.isArray(block.runs))throw Error('Invalid text block');
     const out={type:block.type,runs:block.runs.map(run=>{
+      if(run?.marker!==undefined){
+        if(typeof run.marker!=='string'||!run.marker||!BULLETS.some(b=>b.id===run.marker&&b.id!=='number')||run.text!==undefined)throw Error('Invalid inline marker');
+        if(++characters>6000||++runCount>1500)throw Error('Use at most 6,000 characters');
+        return {marker:run.marker};
+      }
       if(!run||typeof run.text!=='string')throw Error('Invalid text');
       characters+=run.text.length;if(characters>6000||++runCount>1500)throw Error('Use at most 6,000 characters');
       const clean={text:run.text};
@@ -75,11 +92,12 @@ export function validateDocument(value) {
     }
     return out;
   });
-  if(blocks.map(b=>b.runs.map(r=>r.text).join('')).join('\n').length>6000)throw Error('Use at most 6,000 characters');
+  if(blocks.map(b=>b.runs.map(r=>r.marker?'\ufffc':r.text).join('')).join('\n').length>6000)throw Error('Use at most 6,000 characters');
   return {version:1,blocks};
 }
-export const documentText = doc => doc.blocks.map(b=>b.runs.map(r=>r.text).join('')).join('\n');
+export const documentText = doc => doc.blocks.map(b=>b.runs.map(r=>r.marker?'[['+r.marker+']]':r.text).join('')).join('\n');
 function runHTML(run) {
+  if(run.marker)return inlineMarkerHTML(run.marker);
   let value=escapeText(run.text).replace(/\n/g,'<br>');
   if(run.bold)value='<strong>'+value+'</strong>';
   if(run.italic)value='<em>'+value+'</em>';

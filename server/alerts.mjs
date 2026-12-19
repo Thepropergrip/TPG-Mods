@@ -38,7 +38,7 @@ export async function alertRoute(request,env,ctx,path,{response,reject,body,requ
   const result=await db.batch([write,event(db,ctx,'alert_deleted',decode(row),null)]);if(!Number(result[0].meta.changes))reject(409,'This alert changed. Reopen it before deleting.');return response({ok:true});
  }
  if(operation||!((!id&&method==='POST')||(id&&method==='PUT')))reject(405,'Method not allowed');
- const value=cleanNotice(data,'alert');
+ let value;try{value=cleanNotice(data,'alert');}catch(error){reject(400,error.message);}
  async function scope(value,table,label){
   if(value===null||value===undefined)return null;
   if(!Array.isArray(value)||!value.length||value.length>500||value.some(id=>typeof id!=='string'||id.length>80))reject(400,'Select at least one '+label+' or choose all');

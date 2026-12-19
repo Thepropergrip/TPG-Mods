@@ -7,7 +7,7 @@ import {companionHelp,showHelpTopic,wireHelpTopics} from './companion-help.js';
 import { mountCompanion } from './companion.js';
 import { mountKneeboards } from './kneeboards.js';
 import { releaseNotesHTML,noteEditorHTML } from './release-notes.js';
-import {documentHTML,plainDocument,titleMarkerHTML} from './priority-content.js';
+import {documentHTML,plainDocument,titleMarkerHTML,titleHTML} from './priority-content.js';
 import {mountPriorityEditor} from './priority-editor.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -108,7 +108,7 @@ function noticeCards(value,kind){
   if(kind==='testing')return value.testingSections??(value.priorityTitle||value.priorityText?[{id:'testing-main',kind,title:value.priorityTitle,text:value.priorityText,titleColor:value.priorityTitleColor,titleBullet:value.priorityTitleBullet,document:value.priorityDocument}]:[]);
   return value.devSections??(value.devPriorities?[{id:'dev-main',kind,...value.devPriorities}]:[]);
 }
-function noticeTitle(card){return '<h3 class="notice-title '+(card.titleColor?'text-color-'+card.titleColor:'')+'">'+titleMarkerHTML(card.titleBullet)+'<span>'+text(card.title||'Untitled section')+'</span></h3>';}
+function noticeTitle(card){return '<h3 class="notice-title '+(card.titleColor?'text-color-'+card.titleColor:'')+'">'+titleMarkerHTML(card.titleBullet)+'<span>'+titleHTML(card.title||'Untitled section')+'</span></h3>';}
 function renderPriority(prefix,cards,kind){
   $('#'+prefix+'-section').hidden=!cards.length&&account.role!=='admin';
   $('#'+prefix+'-cards').innerHTML=cards.map(card=>'<article class="panel priority-column '+(kind==='dev'?'dev-column':'')+'" data-notice-card="'+text(card.id)+'">'+noticeTitle(card)+'<div class="rich-content">'+documentHTML(card.document??plainDocument(card.text||''))+'</div>'+(account.role==='admin'?'<a class="textbtn" href="#content" data-open-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</a>':'')+'</article>').join('')||(account.role==='admin'?'<p class="small">No sections posted yet.</p>':'');
@@ -116,7 +116,7 @@ function renderPriority(prefix,cards,kind){
 function renderNoticeAdmin(prefix,kind){
   const cards=noticeCards(config,kind);$('#'+prefix+'-admin-status').textContent=cards.length+' section'+(cards.length===1?'':'s')+' shown on this mod’s tester page.';
   $('#'+prefix+'-form').hidden=true;
-  $('#'+prefix+'-admin-list').innerHTML=cards.map(card=>'<article class="notice-admin-row" data-order-id="'+text(card.id)+'"><button type="button" class="notice-drag-handle" draggable="true" aria-label="Drag to reorder section" title="Drag to reorder">⠿</button><div>'+noticeTitle(card)+'<p class="small">'+text(card.text?.slice(0,180)||'')+'</p></div><div class="row"><button class="textbtn" data-edit-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</button><button class="textbtn" data-remove-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Remove section</button></div></article>').join('');
+  $('#'+prefix+'-admin-list').innerHTML=cards.map(card=>'<article class="notice-admin-row" data-order-id="'+text(card.id)+'"><button type="button" class="notice-drag-handle" draggable="true" aria-label="Drag to reorder section" title="Drag to reorder">⠿</button><div>'+noticeTitle(card)+'<div class="rich-content notice-summary">'+documentHTML(card.document??plainDocument(card.text||''))+'</div></div><div class="row"><button class="textbtn" data-edit-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Edit section</button><button class="textbtn" data-remove-notice="'+kind+'" data-notice-id="'+text(card.id)+'">Remove section</button></div></article>').join('');
   const list=$('#'+prefix+'-admin-list');let dragging;
   list.ondragstart=event=>{const handle=event.target.closest('.notice-drag-handle');if(!handle)return;dragging=handle.closest('[data-order-id]');event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',dragging.dataset.orderId);dragging.classList.add('dragging');};
   list.ondragover=event=>{if(!dragging)return;event.preventDefault();event.dataTransfer.dropEffect='move';const target=event.target.closest('[data-order-id]');list.querySelectorAll('.drop-target').forEach(e=>e.classList.remove('drop-target'));if(target&&target!==dragging)target.classList.add('drop-target');};
