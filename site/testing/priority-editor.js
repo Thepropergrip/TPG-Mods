@@ -1,4 +1,4 @@
-import {COLORS,STANDARD_COLORS,EARTH_COLORS,BULLETS,escapeText,colorId,titleBulletId,titleMarkerHTML,plainDocument,documentHTML,validateDocument,documentText,inlineMarkerHTML,titleHTML,titleLength} from './priority-content.js';
+import {COLORS,STANDARD_COLORS,EARTH_COLORS,BULLETS,escapeText,colorId,titleBulletId,plainDocument,documentHTML,validateDocument,documentText,inlineMarkerHTML,titleHTML,titleLength,editableTitle} from './priority-content.js';
 
 function paletteHTML(id,label,value='') {
   const swatch=c=>'<button type="button" class="color-swatch '+(c.id?'swatch-'+c.id:'swatch-default')+'" data-'+id+'="'+c.id+'" aria-label="'+c.name+'" title="'+c.name+'" aria-pressed="'+(c.id===value)+'"><span aria-hidden="true">'+(c.id===value?'✓':'')+'</span></button>';
@@ -62,9 +62,9 @@ function insertionRange(container,previous){
   return range;
 }
 export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
-  const id=root.id;let selectedRange,titleRange,titleColor=colorId(value.titleColor||''),titleBullet=titleBulletId(value.titleBullet||'');
+  const id=root.id;let selectedRange,titleRange,titleColor=colorId(value.titleColor||'');
   const markerOptions=BULLETS.filter(b=>b.id!=='number').map(b=>'<option value="'+b.id+'">'+b.name+'</option>').join('');
-  root.innerHTML='<form class="notice-editor"><label class="field">'+(label==='Alert'?'Alert title':label==='Priority Testing'?'Testing focus':'Development focus')+'<span class="notice-title-entry"><span data-title-marker-preview aria-hidden="true"></span><span class="notice-title-editor" data-title contenteditable="true" role="textbox" aria-label="'+(label==='Alert'?'Alert title':label==='Priority Testing'?'Testing focus':'Development focus')+'" aria-multiline="false">'+titleHTML(value.title||'')+'</span></span></label><label class="field">Insert marker in title<select data-title-insert aria-label="Insert marker in title"><option value="">Choose a marker…</option>'+markerOptions+'</select></label><label class="field">Leading title marker<select data-title-bullet><option value="">No marker</option>'+BULLETS.filter(b=>b.id!=='number').map(b=>'<option value="'+b.id+'" '+(b.id===titleBullet?'selected':'')+'>'+b.name+'</option>').join('')+'</select></label>'+paletteHTML('title-color','Title color',titleColor)+
+  root.innerHTML='<form class="notice-editor"><label class="field">'+(label==='Alert'?'Alert title':label==='Priority Testing'?'Testing focus':'Development focus')+'<span class="notice-title-entry"><span class="notice-title-editor" data-title contenteditable="true" role="textbox" aria-label="'+(label==='Alert'?'Alert title':label==='Priority Testing'?'Testing focus':'Development focus')+'" aria-multiline="false">'+titleHTML(editableTitle(value))+'</span></span></label><label class="field">Insert marker in title<select data-title-insert aria-label="Insert marker in title"><option value="">Choose a marker…</option>'+markerOptions+'</select></label>'+paletteHTML('title-color','Title color',titleColor)+
     '<label class="editor-label" id="'+id+'-label">'+(label==='Alert'?'Alert message':label==='Priority Testing'?'Testing instructions':'Development notes')+'</label><div class="rich-toolbar" role="toolbar" aria-label="Text formatting">'+
     '<button type="button" data-command="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button><button type="button" data-command="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button><button type="button" data-command="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>'+
     '<select data-inline-insert aria-label="Insert marker in text"><option value="">Insert marker…</option>'+markerOptions+'</select><select data-block aria-label="Paragraph style"><option value="p">Paragraph</option><option value="h3">Heading</option></select><select data-bullets aria-label="Bullet style"><option value="">List style…</option><option value="none">No list</option>'+BULLETS.map(b=>'<option value="'+b.id+'">'+b.name+'</option>').join('')+'</select>'+
@@ -88,8 +88,6 @@ export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
   title.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});
   title.addEventListener('paste',event=>{event.preventDefault();document.execCommand('insertText',false,event.clipboardData.getData('text/plain').replace(/[\r\n]+/g,' '));rememberTitle();});
   title.addEventListener('drop',event=>event.preventDefault());
-  const markerPreview=()=>{const preview=root.querySelector('[data-title-marker-preview]');preview.innerHTML=titleMarkerHTML(titleBullet);preview.hidden=!titleBullet;preview.className=titleColor?'text-color-'+titleColor:'';};
-  root.querySelector('[data-title-bullet]').onchange=event=>{titleBullet=titleBulletId(event.target.value);markerPreview();};
   const remember=()=>{const selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.anchorNode)){selectedRange=selection.getRangeAt(0).cloneRange();for(const cmd of ['bold','italic','underline'])root.querySelector('[data-command="'+cmd+'"]').setAttribute('aria-pressed',String(document.queryCommandState(cmd)));}};
   const restore=()=>{editor.focus();const sel=window.getSelection();sel.removeAllRanges();sel.addRange(insertionRange(editor,selectedRange));};
   const command=(name,arg)=>{if(name==='undo'||name==='redo'){bodyHistory[name]();return;}restore();document.execCommand(name,false,arg);remember();bodyHistory.record();updateCount();};
@@ -127,13 +125,14 @@ export function mountPriorityEditor(root,value,{label,onSave,onCancel}) {
     root.querySelectorAll('[data-'+kind+']').forEach(button=>{const active=button.dataset[kind==='title-color'?'titleColor':'textColor']===color;button.setAttribute('aria-pressed',String(active));button.firstElementChild.textContent=active?'✓':'';});
     root.querySelector('[data-color-label="'+kind+'"]').textContent=COLORS.find(c=>c.id===color)?.name||'Default';
   }
-  root.querySelectorAll('[data-title-color]').forEach(button=>button.onclick=()=>{titleColor=button.dataset.titleColor;selectColor('title-color',titleColor);title.className='notice-title-editor '+(titleColor?'text-color-'+titleColor:'');markerPreview();});
+  function applyTitleColor(){title.classList.add('notice-title-editor');for(const color of COLORS)title.classList.toggle('text-color-'+color.id,color.id===titleColor);}
+  root.querySelectorAll('[data-title-color]').forEach(button=>button.onclick=()=>{titleColor=button.dataset.titleColor;selectColor('title-color',titleColor);applyTitleColor();});
   root.querySelectorAll('[data-text-color]').forEach(button=>{button.onmousedown=e=>e.preventDefault();button.onclick=()=>{const color=button.dataset.textColor;command('foreColor',COLORS.find(c=>c.id===color)?.hex||'#292e2b');selectColor('text-color',color);};});
-  title.className='text-color-'+titleColor;markerPreview();
+  applyTitleColor();
   root.querySelector('[data-cancel]').onclick=()=>{root.hidden=true;onCancel?.();};
   root.querySelector('form').onsubmit=async event=>{
     event.preventDefault();const submit=root.querySelector('button[type="submit"],.form-actions .primary');submit.disabled=true;
-    try{const document=editorDocument(editor),titleValue=titleSource(title);if(titleLength(titleValue)>160||titleValue.length>4000)throw Error('Use a title of at most 160 characters');await onSave({title:titleValue,text:documentText(document),titleColor,titleBullet,document});}
+    try{const document=editorDocument(editor),titleValue=titleSource(title);if(titleLength(titleValue)>160||titleValue.length>4000)throw Error('Use a title of at most 160 characters');await onSave({title:titleValue,text:documentText(document),titleColor,titleBullet:'',document});}
     catch(error){root.querySelector('.form-error').textContent=error.message;}
     finally{submit.disabled=false;}
   };

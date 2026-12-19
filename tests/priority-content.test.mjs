@@ -21,3 +21,11 @@ test('inline markers render safely in repeated title and text positions and pres
  for(const run of [{marker:'evil'},{marker:'number'},{marker:'tolun',text:'ambiguous'},{marker:{url:'bad'}}])assert.throws(()=>validateDocument({version:1,blocks:[{type:'p',runs:[run]}]}));
  assert.throws(()=>validateDocument({version:1,blocks:[{type:'p',runs:Array.from({length:1501},()=>({marker:'tolun'}))}]}));
 });
+
+test('legacy leading title markers become editable inline markers without dropping title text or existing inline markers',async()=>{
+ const {editableTitle,titleHTML}=await import('../site/testing/priority-content.js');
+ assert.equal(editableTitle({title:'Existing heading',titleBullet:'tolun'}),'[[tolun]] Existing heading');
+ assert.equal(editableTitle({title:'Existing [[mam-l]] heading',titleBullet:'small-airburst'}),'[[small-airburst]] Existing [[mam-l]] heading');
+ const migrated={title:editableTitle({title:'Existing heading',titleBullet:'tolun'}),titleBullet:''};assert.equal(editableTitle(migrated),migrated.title);assert.equal((titleHTML(editableTitle(migrated)).match(/data-inline-marker=/g)||[]).length,1);
+ assert.equal(editableTitle({title:'Normal heading'}),'Normal heading');
+});

@@ -64,6 +64,7 @@ export function titleHTML(value=''){
   return html+escapeText(String(value).slice(offset));
 }
 export const titleLength=value=>String(value).replace(markerToken,'\ufffc').length;
+export const editableTitle=value=>(value.titleBullet?'[['+titleBulletId(value.titleBullet)+']] ':'')+(value.title||'');
 export function plainDocument(text='') {
   return {version:1,blocks:String(text).split('\n').map(line=>({type:'p',runs:[{text:line}]}))};
 }
