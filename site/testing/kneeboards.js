@@ -13,8 +13,8 @@ export function mountKneeboards(container,{api,modId,modName,releases=[],helperA
   button.onclick=()=>{panel.hidden=false;button.setAttribute('aria-expanded','true');showHelpTopic(panel,'kneeboard');};
   wireHelpTopics(panel,()=>{panel.hidden=true;button.setAttribute('aria-expanded','false');});
  }
- let manifest,grant,downloading=false;
- const state={get busy(){return helper.busy||downloading;},dispose(){helper.dispose();}};
+ let manifest,grant,downloading=false,disposed=false;
+ const state={get busy(){return helper.busy||downloading;},dispose(){disposed=true;helper.dispose();}};
  const $=s=>container.querySelector(s),tell=t=>{$('[data-kb-status]').textContent=t;};
  $('[data-kb-full]').onclick=async()=>{try{const result=await api('/downloads/request',{method:'POST',body:{kind:'kneeboard',modId}});window.location.assign(result.url);}catch{tell('Download Failed');}};
  $('[data-kb-options]').onchange=()=>{$('[data-kb-selected]').disabled=downloading||!container.querySelector('[data-kb-file]:checked');};
@@ -36,7 +36,8 @@ export function mountKneeboards(container,{api,modId,modName,releases=[],helperA
   finally{downloading=false;$('[data-kb-selected]').disabled=!container.querySelector('[data-kb-file]:checked');}
  };
  (async()=>{try{
-  const file=await api('/downloads/request',{method:'POST',body:{kind:'manifest',modId}}),response=await fetch(file.url,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('Download Failed');manifest=await verifyManifest(await response.json());
+  const file=await api('/downloads/request',{method:'POST',body:{kind:'manifest',modId}});if(disposed)return;
+  const response=await fetch(file.url,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('Download Failed');manifest=await verifyManifest(await response.json());if(disposed)return;
   if(!manifest.kneeboard?.files.length)throw Error('Kneeboards are not available for this release.');
   const chapters=manifest.kneeboard.files.some(file=>file.chapterPath?.includes('/'));
   if(chapters)helperRoot.innerHTML='<section class="process-panel"><p class="process-label">Chaptered kneeboards</p><h3>Install the complete chapter folder</h3><p>Use the complete folder ZIP below. Extract its KNEEBOARD folder into your Raider mod folder, retaining its subfolders. Selected-page ZIPs also retain their chapter folders.</p><p>Automatic chapter installation is waiting for Microsoft clearance of the updated tool. The current aircraft updater remains available in Auto Update or Repair.</p></section>';
@@ -44,6 +45,6 @@ export function mountKneeboards(container,{api,modId,modName,releases=[],helperA
   $('[data-kb-options]').innerHTML=manifest.kneeboard.files.map((file,i)=>'<label class="check-label"><input type="checkbox" data-kb-file="'+i+'" checked><span>'+escape(file.chapterPath||file.path)+'</span></label>').join('');
   let supported=true;try{new DecompressionStream('deflate-raw');}catch{supported=false;}
   $('[data-kb-selected]').disabled=!supported;tell(supported?manifest.kneeboard.files.length+' current pages available for '+modName+'.':'This browser supports the complete ZIP download. Use that option for manual installation.');
- }catch(error){tell(error.message);}})();
+ }catch(error){if(!disposed)tell(error.message);}})();
  return state;
 }

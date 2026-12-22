@@ -17,6 +17,8 @@ with zipfile.ZipFile(archive) as z, archive.open('rb') as raw:
         if entry.is_dir(): continue
         parts=entry.filename.split('/')
         assert parts[0]=='TPG_Raider_Drone' and all(p not in ('','..','.') for p in parts)
+        if parts[1].lower() in ('_tpgupdater','lidararchive'):
+            raise ValueError('Release contains local updater state or personal LiDAR captures: '+entry.filename)
         assert entry.compress_type in (0,8) and not (entry.flag_bits & 1)
         digest=hashlib.sha256()
         with z.open(entry) as stream:

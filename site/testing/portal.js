@@ -320,12 +320,16 @@ $("#signout").onclick = async () => {
 };
 $("#open-updater").onclick = async () => {
   if (!portal) await loadPortal();
+  if(updaterUI?.busy)return;
+  updaterUI?.dispose?.();updaterUI=null;
   dialog("Start Raider Update · " + portal.mod.name, '<div id="web-updater"></div>');
   updaterUI = mountCompanion($("#web-updater"), { api, modId, mode:'mod', releases:portal.releases,onClose:close,onReport:report=>{$('#installed-status').textContent='Installed version '+report.installedVersion+' · Latest version '+report.latestVersion;} });
 };
 $("#modal").addEventListener("cancel", event => { if (updaterUI?.busy) event.preventDefault(); else {updaterUI?.dispose?.();updaterUI = null;} });
 $("#open-kneeboards").onclick = () => {
   if(modId === 'altay') return;
+  if(updaterUI?.busy)return;
+  updaterUI?.dispose?.();updaterUI=null;
   dialog("Kneeboard tools · " + portal.mod.name, '<div id="kneeboard-tools"></div>');
   updaterUI = mountKneeboards($("#kneeboard-tools"), { api, modId, modName: portal.mod.name,releases:portal.releases,helperAvailable:!!(portal.releases[0]?.available.update && portal.releases[0]?.available.updater),onClose:close });
 };
