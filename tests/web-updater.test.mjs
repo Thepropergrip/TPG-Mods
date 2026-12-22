@@ -55,6 +55,19 @@ test('browser update repairs changed and missing files, preserves custom files',
   assert.equal(await (await maybeFile(root,'LidarArchive/custom.txt')).text(),'my capture');
   assert.equal((await readJournal(transaction)).status,'complete');
 });
+
+test('chapter download metadata must match a signed full-release file', async () => {
+  const pair=generateKeyPairSync('rsa',{modulusLength:2048}),publicKey=pair.publicKey.export({format:'jwk'});
+  const file=await entry('KNEEBOARD/02 Navigation and AP/06 ROUTE_TRACKING.png','guide');
+  const page={...file,path:'06 ROUTE_TRACKING.png',chapterPath:'02 Navigation and AP/06 ROUTE_TRACKING.png'};
+  const manifest={format:1,root:'Test_Mod',version:'1.0',archiveSize:1000,files:[file],obsolete:[],kneeboard:{archiveSize:1000,files:[page]}};
+  const envelope=data=>{const payload=Buffer.from(JSON.stringify(data));return{payload:payload.toString('base64'),signature:sign('sha256',payload,pair.privateKey).toString('base64')};};
+  assert.equal((await verifyManifest(envelope(manifest),publicKey)).kneeboard.files[0].chapterPath,page.chapterPath);
+  for(const chapterPath of ['../entry.lua','missing.png'])await assert.rejects(()=>verifyManifest(envelope({...manifest,kneeboard:{archiveSize:1000,files:[{...page,chapterPath}]}}),publicKey));
+  await assert.rejects(()=>verifyManifest(envelope({...manifest,kneeboard:{archiveSize:1000,files:[{...page,sha256:'0'.repeat(64)}]}}),publicKey),/chapter information/);
+  const zip=Buffer.from(await(await selectedZip([{name:'KNEEBOARD/'+page.chapterPath,blob:new Blob(['guide'])}])).arrayBuffer());
+  assert.equal(zip.subarray(30,30+zip.readUInt16LE(26)).toString(),'KNEEBOARD/'+page.chapterPath);
+});
 test('browser updater rolls back after a locked file and rejects corrupt staged data before modifying installation', async () => {
   const root = new Directory('Test_Mod'), transaction = new Directory('Backup');
   await root.put('entry.lua','old');await root.put('locked.dll','old native');

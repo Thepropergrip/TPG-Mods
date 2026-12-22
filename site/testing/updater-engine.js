@@ -44,6 +44,11 @@ export async function verifyManifest(envelope, publicKey = signingKey) {
     for (const file of kb.files) {
       if (safeParts(file.path).length !== 1 || names.has(file.path.toLowerCase()) || !/^[a-f0-9]{64}$/.test(file.sha256) || ![0,8].includes(file.method) || ![file.size,file.offset,file.compressedSize].every(n => Number.isSafeInteger(n) && n >= 0) || file.size > 104857600 || file.offset > kb.archiveSize-file.compressedSize) throw Error('Invalid kneeboard file information.');
       names.add(file.path.toLowerCase());
+      if (file.chapterPath !== undefined) {
+        safeParts(file.chapterPath);
+        const original = manifest.files.find(entry => entry.path.toLowerCase() === ('KNEEBOARD/' + file.chapterPath).toLowerCase());
+        if (!original || original.size !== file.size || original.sha256 !== file.sha256) throw Error('Invalid kneeboard chapter information.');
+      }
     }
   }
   return manifest;
