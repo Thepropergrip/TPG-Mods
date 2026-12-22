@@ -22,3 +22,12 @@ test('an administrator summary is displayed and reopened exactly after its first
  assert.ok(notesHTML([note]).includes('Updated the guide. -J'));
  assert.ok(noteEditorHTML(note).includes('value="Updated the guide. -J"'));
 });
+
+test('sectioned concise notes retain headings without repeating identical expanded details',()=>{
+ const notes=[{group:'Bug fixes',title:'Controls',summary:'Fixed the controls.',text:'Fixed the controls.'},{group:'Additions and refinements',title:'Guides',summary:'Added chapter navigation.',text:'Added chapter navigation.'}];
+ const html=releaseNotesHTML([{version:'1',notes}],false);
+ assert.ok(html.includes('<h4>Bug fixes</h4>'));assert.ok(html.includes('<h4>Additions and refinements</h4>'));
+ assert.equal((html.match(/<li>/g)||[]).length,2);assert.ok(!html.includes('<details'));
+ assert.ok(noteEditorHTML(notes[0]).includes('data-note-group value="Bug fixes"'));
+ assert.ok(!releaseNotesHTML([{version:'1',notes:[{...notes[0],group:'<script>'}]}]).includes('<script>'));
+});

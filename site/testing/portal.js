@@ -259,7 +259,7 @@ function releaseEditor(id) {
     try {
       const files = {};
       for (const kind of ["full", "update", "kneeboard", "manifest", "updater"]) if ($("#file-" + kind).value) files[kind] = { driveId: $("#file-" + kind).value, size: Number($("#size-" + kind).value), sha256: $("#hash-" + kind).value };
-      const entries = $$("[data-note-editor]",$("#release-note-entries")).map(row => ({title:$("[data-note-title]",row).value.trim(),summary:$("[data-note-summary]",row).value.trim(),text:$("[data-note-details]",row).value.trim() || $("[data-note-summary]",row).value.trim()}));
+      const entries = $$("[data-note-editor]",$("#release-note-entries")).map(row => ({group:$("[data-note-group]",row).value.trim()||undefined,title:$("[data-note-title]",row).value.trim(),summary:$("[data-note-summary]",row).value.trim(),text:$("[data-note-details]",row).value.trim() || $("[data-note-summary]",row).value.trim()}));
       await api("/admin/releases", { method: "POST", body: { id: release?.id, modId, version: $("#release-version").value, variant: $("#release-variant").value, status: $("#release-status-edit").value, notes: entries, artifacts: files } });
       close(); await navigate(); message("Release saved.");
     } catch (error) { $(".form-error", $("#release-form")).textContent = error.message; }
