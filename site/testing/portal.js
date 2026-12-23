@@ -91,6 +91,7 @@ async function loadPortal() {
   $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : beam ? "Beam hook updates" : "Kneeboard tools";
   $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : beam ? "Automatic Beam hook checks and updates coming later" : "Compare, add, replace or download pages";
   const latest = portal.releases[0];
+  const kbUpdated=$('#kneeboard-updated'),kbDate=latest?.files.kneeboard?.updatedAt;kbUpdated.hidden=modId!=='raider'||!kbDate;kbUpdated.textContent=kbDate?'Last updated · '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(kbDate)):'';
   $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
   $("#release-status").textContent = latest ? "Latest release · " + latest.version + releaseDate(latest.publishedAt) : "Release pending";
   $("#variant").textContent = latest?.variant || "Standard";

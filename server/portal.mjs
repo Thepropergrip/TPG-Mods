@@ -21,7 +21,7 @@ const safeAccount = row => row && ({
 const publicRelease = row => ({
   id: row.id, version: row.version, variant: row.variant,
   notes: JSON.parse(row.notes_json), publishedAt: row.published_at,
-  files: Object.fromEntries(Object.entries(availableArtifacts(row.artifacts_json)).map(([kind, file]) => [kind, { size: file.size, sha256: file.sha256 }])),
+  files: Object.fromEntries(Object.entries(availableArtifacts(row.artifacts_json)).map(([kind, file]) => [kind, { size: file.size, sha256: file.sha256, updatedAt:file.updatedAt||row.published_at }])),
   available: Object.fromEntries(Object.keys(availableArtifacts(row.artifacts_json)).map(kind => [kind, true]))
 });
 const jsonHeaders = {
@@ -586,9 +586,11 @@ export async function handlePortal(request, env) {
       const mod = await requireMod(db, ctx.account, data.modId || "raider");
       const existing = data.id ? await db.prepare("SELECT * FROM portal_releases WHERE id=?").bind(data.id).first() : null;
       const artifacts = validateRelease(data, existing);
-      if(accountRole(ctx.account)!=='owner'&&JSON.stringify(Object.entries(artifacts).sort(([a],[b])=>a.localeCompare(b)))!==JSON.stringify(Object.entries(JSON.parse(existing?.artifacts_json||'{}')).sort(([a],[b])=>a.localeCompare(b))))reject(403,'Only the Owner can change release file configuration');
+      if(accountRole(ctx.account)!=='owner'&&JSON.stringify(Object.entries(artifacts).map(([k,v])=>[k,v.driveId,v.size,v.sha256]).sort(([a],[b])=>a.localeCompare(b)))!==JSON.stringify(Object.entries(JSON.parse(existing?.artifacts_json||'{}')).map(([k,v])=>[k,v.driveId,v.size,v.sha256]).sort(([a],[b])=>a.localeCompare(b))))reject(403,'Only the Owner can change release file configuration');
       if (data.id && !existing) reject(404, "Release not found");
       if (existing && existing.mod_id !== mod.id) reject(400, "Release belongs to a different mod");
+      const oldFiles=JSON.parse(existing?.artifacts_json||'{}');
+      for(const [kind,file] of Object.entries(artifacts)){const old=oldFiles[kind],same=old&&old.driveId===file.driveId&&old.sha256===file.sha256&&old.size===file.size;file.updatedAt=same?(old.updatedAt||existing.published_at||ctx.at):ctx.at;}
       const id = existing?.id || crypto.randomUUID();
       const publishedAt = data.status === "published" ? existing?.published_at || ctx.at : existing?.published_at || null;
       await db.batch([
