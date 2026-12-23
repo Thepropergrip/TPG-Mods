@@ -259,3 +259,5 @@ body.is-admin .tester-portal-link{display:none}body.is-admin .nav-portal .admin-
 .helper-maintenance .updater-uninstall{background:#eceee9;color:#555e51;border:1px solid #cbd0c6;font-weight:600}.helper-maintenance .updater-uninstall:hover{background:#e0e4dc;color:#414b3b}
 
 body:not(.is-owner) [data-owner-only]{display:none!important}body.is-owner [data-admin-settings-note]{display:none}body.is-admin:not(.is-owner) [data-remove-notice],body.is-admin:not(.is-owner) [data-delete-alert],body.is-admin:not(.is-owner) [data-bulk-delete],body.is-admin:not(.is-owner) .issue-delete,body.is-admin:not(.is-owner) [data-remove-note]{display:none!important}
+
+#kneeboard-updated:not([hidden]){display:block;margin-top:4px}
