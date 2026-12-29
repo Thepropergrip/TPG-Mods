@@ -78,6 +78,7 @@ p{color:var(--muted)}
 .hero-copy{padding:26px 28px 20px}
 .hero-copy h2{font-size:31px;margin:6px 0}
 .hero-art{display:block;width:95%;height:180px;object-fit:contain;margin:18px auto 4px}
+#mod-art.hero-art-tall{height:auto;max-height:340px}
 .download-block{padding:28px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center}
 .download-block .actions{margin-top:15px}
 .download-meta{margin-top:9px;display:block}

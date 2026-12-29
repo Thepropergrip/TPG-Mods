@@ -83,6 +83,7 @@ async function loadPortal() {
   $("#mod-name").textContent = portal.mod.name;
   const altay = modId === "altay",beam=modId==='beam',pershing=modId==='pershing';
   const artwork=modArt(modId);$("#mod-art").hidden=!artwork;
+  $("#mod-art").classList.toggle('hero-art-tall',!!artwork?.tall);
   if(artwork){$("#mod-art").src=artwork.src;$("#mod-art").alt=artwork.alt;}
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
