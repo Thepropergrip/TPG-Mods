@@ -81,15 +81,15 @@ async function loadPortal() {
   $("#portal-view .stack").hidden = false;
   portal = await api(modPath("/portal"));
   $("#mod-name").textContent = portal.mod.name;
-  const altay = modId === "altay",beam=modId==='beam';
+  const altay = modId === "altay",beam=modId==='beam',pershing=modId==='pershing';
   const artwork=modArt(modId);$("#mod-art").hidden=!artwork;
   if(artwork){$("#mod-art").src=artwork.src;$("#mod-art").alt=artwork.alt;}
   $(".gallery-card").hidden = modId !== "raider";
   $("#download-akkor").hidden = !altay;
   $("#portal-help").hidden = !["raider","altay"].includes(modId);
-  $("#open-updater").textContent = altay ? "Start Altay Update" : beam ? "Start TPG Beam Update" : "Start Raider Update";
-  $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : beam ? "Beam hook updates" : "Kneeboard tools";
-  $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : beam ? "Automatic Beam hook checks and updates coming later" : "Compare, add, replace or download pages";
+  $("#open-updater").textContent = altay ? "Start Altay Update" : beam ? "Start TPG Beam Update" : pershing ? "Start Pershing II Update" : "Start Raider Update";
+  $("#open-kneeboards strong").textContent = altay ? "AKKOR script updates" : beam ? "Beam hook updates" : pershing ? "Pershing II hook updates" : "Kneeboard tools";
+  $("#open-kneeboards span").textContent = altay ? "Automatic AKKOR checks and updates coming later" : beam ? "Automatic Beam hook checks and updates coming later" : pershing ? "Both hooks are included in the full mod download" : "Compare, add, replace or download pages";
   const latest = portal.releases[0];
   const kbUpdated=$('#kneeboard-updated'),kbDate=latest?.files.kneeboard?(latest.files.kneeboard.updatedAt||latest.publishedAt):null;kbUpdated.hidden=modId!=='raider'||!kbDate;kbUpdated.textContent=kbDate?'Last updated · '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(kbDate)):'';
   $("#latest-version").textContent = latest ? "Latest version " + latest.version + releaseDate(latest.publishedAt) : "Release files are being prepared.";
@@ -103,7 +103,7 @@ async function loadPortal() {
   $("#open-kneeboards").disabled = account.role==='viewer'||modId!=='raider' ? true : !latest?.available.kneeboard || !latest?.available.manifest;
   const helperAvailable = account.role!=='viewer'&&modId === "raider" && !!(latest?.available.manifest && latest?.available.update && latest?.available.updater);
   $("#open-updater").disabled = !helperAvailable;
-  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : (altay ? "Automatic Altay updates are coming later. Use Download full mod for manual installation." : beam ? "Automatic TPG Beam updates are coming later. Use Download full mod for manual installation." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.");
+  $("#updater-availability").textContent = helperAvailable ? "Check and install only the files needed." : (altay ? "Automatic Altay updates are coming later. Use Download full mod for manual installation." : beam ? "Automatic TPG Beam updates are coming later. Use Download full mod for manual installation." : pershing ? "Automatic Pershing II updates are not available. Use Download full mod for manual installation." : "Automatic updates are temporarily unavailable. Use Download full mod for manual installation.");
   $("#installed-status").textContent = "Installed version has not been checked." + (helperAvailable ? " Click Start Raider Update below to check your current version." : "");
   renderPriority('priority',noticeCards(portal,'testing'),'testing');
   renderPriority('dev',noticeCards(portal,'dev'),'dev');
