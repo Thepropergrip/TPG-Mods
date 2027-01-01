@@ -533,6 +533,13 @@
     ],
     "changelog": [
       {
+        "date": "2027-01-01",
+        "version": "1.0.1",
+        "items": [
+          "Fixed issue where drones would slightly overfly the target, then loop backwards to strike. New angle of attack is steep to avoid ground clutter, but less than vertical."
+        ]
+      },
+      {
         "date": "2026-11-02",
         "version": "1.0",
         "items": [

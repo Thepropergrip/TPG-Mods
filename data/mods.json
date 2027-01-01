@@ -381,16 +381,16 @@
     "featured": false,
     "status": "released",
     "statusConfirmed": true,
-    "version": "1.0",
+    "version": "1.0.1",
     "github": {
-      "tag": "fp1-drone-v1.0",
+      "tag": "fp1-drone-v1.0.1",
       "assetName": "TPG_FP1_Drone.zip",
       "label": "TPG_FP1_Drone.zip",
-      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/fp1-drone-v1.0/TPG_FP1_Drone.zip"
+      "downloadUrl": "https://github.com/Thepropergrip/TPG-Mods/releases/download/fp1-drone-v1.0.1/TPG_FP1_Drone.zip"
     },
     "image": "/assets/images/fp1-launch.png",
     "category": "drones",
-    "publicVersion": "1.0",
+    "publicVersion": "1.0.1",
     "releaseLabel": "Released",
     "sourceFilename": "TPG_FP1_Drone.zip",
     "imageAlt": "TPG FP1 Drone launching from its rail in DCS World",
