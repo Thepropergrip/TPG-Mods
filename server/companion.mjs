@@ -80,7 +80,7 @@ export async function companionRoute(request,env,ctx,path,deps) {
   const token=randomToken();
   const result=await db.prepare("UPDATE portal_companion_jobs SET ticket_hash=NULL,agent_hash=?,stage='analyzing',updated_at=? WHERE id=? AND ticket_hash=?").bind(await hash(token),now,job.id,ticketHash).run();
   if(!result.meta.changes)reject(401,'Helper link already used');
-  await audit(db,context(request,auth.account,auth.session),'helper_connected','download',auth.account,null,{jobId:job.id,mode:job.mode}).run();
+  await audit(db,context(request,auth.account,auth.session),'helper_connected','download',auth.account,null,{jobId:job.id,modId:job.mod_id,mode:job.mode}).run();
   return response({id:job.id,token,mode:job.mode,version:auth.release.version,variant:auth.release.variant,helperHash});
  }
  const match=path.match(/^\/companion\/(agent\/jobs|jobs|setup)\/([a-f0-9-]+)(?:\/(file)\/([a-f0-9-]+))?$/);
@@ -132,9 +132,9 @@ export async function companionRoute(request,env,ctx,path,deps) {
   if(data.ack===true)job.command='';
   await db.prepare('UPDATE portal_companion_jobs SET report_json=?,stage=?,command=?,updated_at=?,agent_hash=? WHERE id=?').bind(JSON.stringify(merged),report.stage,job.command,now,report.toolClosed?null:job.agent_hash,id).run();
   if(report.toolClosed&&!previous.toolClosed)
-   await audit(db,agentCtx,'helper_closed','download',auth.account,null,{jobId:id,mode:job.mode,stage:report.stage,source:'Local helper report'},'The Raider Updater Tool reported that its window closed').run();
+   await audit(db,agentCtx,'helper_closed','download',auth.account,null,{jobId:id,modId:job.mod_id,mode:job.mode,stage:report.stage,source:'Local helper report'},'The Raider Updater Tool reported that its window closed').run();
   if(['analyzed','complete','failed'].includes(report.stage)&&job.stage!==report.stage)
-   await audit(db,agentCtx,'helper_'+report.stage,'download',auth.account,null,{jobId:id,mode:job.mode,installedVersion:report.installedVersion,latestVersion:report.latestVersion,changedCount:merged.rows?.filter(r=>!['matching','present'].includes(r.status)).length||0,source:'Local helper report'},report.message).run();
+   await audit(db,agentCtx,'helper_'+report.stage,'download',auth.account,null,{jobId:id,modId:job.mod_id,mode:job.mode,installedVersion:report.installedVersion,latestVersion:report.latestVersion,changedCount:merged.rows?.filter(r=>!['matching','present'].includes(r.status)).length||0,source:'Local helper report'},report.message).run();
   return response({ok:true});
  }
  const allowed=job.mode==='mod'?['apply','close']:['add','overwrite','close'];
@@ -142,6 +142,6 @@ export async function companionRoute(request,env,ctx,path,deps) {
  if(!allowed.includes(data.command)||job.command||(!['analyzed','complete','failed'].includes(job.stage)&&data.command!=='close'))reject(409,'Check files again before continuing');
  const result=await db.prepare("UPDATE portal_companion_jobs SET command=?,updated_at=? WHERE id=? AND command='' AND stage=?").bind(data.command,now,id,job.stage).run();
  if(!result.meta.changes)reject(409,'Another action is in progress');
- await audit(db,ctx,'helper_action_requested','download',ctx.account,null,{jobId:id,mode:job.mode,command:data.command}).run();
+ await audit(db,ctx,'helper_action_requested','download',ctx.account,null,{jobId:id,modId:job.mod_id,mode:job.mode,command:data.command}).run();
  return response({ok:true});
 }

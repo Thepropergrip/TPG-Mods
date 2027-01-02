@@ -1,8 +1,12 @@
+import {auditEntry} from "./audit.mjs";
 import {accountRole} from './access.mjs';
 import {cleanNotice} from './notices.mjs';
 const decode=row=>({id:row.id,title:row.title,text:row.body_text,titleColor:row.title_color,titleBullet:row.title_bullet,document:JSON.parse(row.document_json),modIds:row.mod_ids_json===null?null:JSON.parse(row.mod_ids_json),accountIds:row.account_ids_json===null?null:JSON.parse(row.account_ids_json),revision:row.revision,createdAt:row.created_at,updatedAt:row.updated_at,updatedBy:row.updated_by});
 const visible=(row,accountId,modId)=>(row.mod_ids_json===null||JSON.parse(row.mod_ids_json).includes(modId))&&(row.account_ids_json===null||JSON.parse(row.account_ids_json).includes(accountId));
-function event(db,ctx,action,before,after){return db.prepare("INSERT INTO portal_audit(id,at,actor_id,actor_name,subject_id,subject_name,kind,action,ip,session_ref,before_json,after_json,reason) SELECT ?,?,?,?,?,?,'alert',?,?,?,?,?,'' WHERE changes()=1").bind(crypto.randomUUID(),ctx.at,ctx.account.id,ctx.account.name,(after||before).id,(after||before).title,action,ctx.ip,ctx.session.audit_id,before?JSON.stringify(before):null,after?JSON.stringify(after):null);}
+function event(db,ctx,action,before,after){
+ const alert=after||before;
+ return auditEntry(db,ctx,"alert",action,{id:alert.id,name:alert.title},before,after,""," WHERE changes()=1");
+}
 export async function alertRoute(request,env,ctx,path,{response,reject,body,requireMod}){
  const db=env.PORTAL_DB,url=new URL(request.url),admin=path.startsWith('/admin/alerts'),method=request.method;
  if(admin&&ctx.account.role!=='admin')reject(403,'Request rejected');
@@ -19,7 +23,7 @@ export async function alertRoute(request,env,ctx,path,{response,reject,body,requ
    if(!row||!visible(row,ctx.account.id,mod.id))reject(404,'Alert not found');
    const data=await body(request);if(data.revision!==row.revision)reject(409,'This alert changed. Read the latest version before acknowledging it.');
    const write=db.prepare('INSERT INTO portal_alert_acks(alert_id,account_id,revision,acknowledged_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM portal_alerts WHERE id=? AND revision=? AND deleted_at IS NULL) ON CONFLICT(alert_id,account_id) DO UPDATE SET revision=excluded.revision,acknowledged_at=excluded.acknowledged_at WHERE portal_alert_acks.revision<excluded.revision').bind(id,ctx.account.id,row.revision,ctx.at,id,row.revision);
-   await db.batch([write,event(db,ctx,'alert_acknowledged',null,{id,title:row.title,revision:row.revision})]);
+   await db.batch([write,event(db,ctx,'alert_acknowledged',null,{modId:mod.id,id,title:row.title,revision:row.revision})]);
    const current=await db.prepare('SELECT revision,deleted_at FROM portal_alerts WHERE id=?').bind(id).first();if(current.deleted_at||current.revision!==data.revision)reject(409,'This alert changed. Read the latest version before acknowledging it.');
    return response({ok:true,revision:row.revision});
   }

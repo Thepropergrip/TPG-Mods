@@ -1,3 +1,4 @@
+import {auditEntry,historyRecord} from "./audit.mjs";
 import {accountRole,enforceAccess} from './access.mjs';
 import {issueRoute} from './issues.mjs';
 import {manualRoute} from './manuals.mjs';
@@ -56,12 +57,8 @@ function context(request, account, session) {
   };
 }
 function audit(db, ctx, action, kind, subject, before = null, after = null, reason = "", grantId = null) {
-  const sql = "INSERT INTO portal_audit(id,at,actor_id,actor_name,subject_id,subject_name,kind,action,ip,session_ref,before_json,after_json,reason) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?" +
-    (grantId ? " WHERE EXISTS(SELECT 1 FROM portal_downloads WHERE id=?)" : "");
-  const args = [crypto.randomUUID(), ctx.at, ctx.account?.id || null, ctx.account?.name || "Unknown",
-      subject?.id || null, subject?.name || "", kind, action, ctx.ip, ctx.session?.audit_id || "",
-      before === null ? null : JSON.stringify(before), after === null ? null : JSON.stringify(after), reason];
-  return db.prepare(sql).bind(...args, ...(grantId ? [grantId] : []));
+  return auditEntry(db,ctx,kind,action,subject,before,after,reason,
+    grantId ? " WHERE EXISTS(SELECT 1 FROM portal_downloads WHERE id=?)" : "", grantId ? [grantId] : []);
 }
 async function authenticate(request, env) {
   const token = request.headers.get("cookie")?.split(";").map(part => part.trim()).find(part => part.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
@@ -236,7 +233,7 @@ async function history(url, db,ctx) {
   const rows = await db.prepare("SELECT * FROM portal_audit" + where + " ORDER BY " + sort + (p.get("export")==="1"?"":" LIMIT 50 OFFSET ?")).bind(...args,...(p.get("export")==="1"?[]:[offset])).all();
   const count = await db.prepare("SELECT count(*) total FROM portal_audit" + where).bind(...args).first();
   const actionOptions=(await db.prepare("SELECT DISTINCT action FROM portal_audit"+(visibility?" WHERE "+visibility:"")+" ORDER BY action").bind(...(visibility?[ctx.account.id]:[])).all()).results.map(r=>r.action);
-  return response({ actionOptions, records: rows.results.map(row => ({ ...row, before: JSON.parse(row.before_json), after: JSON.parse(row.after_json), before_json: undefined, after_json: undefined })), total: count.total, offset });
+  return response({ actionOptions, records: rows.results.map(historyRecord), total: count.total, offset });
 }
 async function secretKey(env) {
   const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(env.PORTAL_PEPPER + ":integration"));
@@ -372,7 +369,7 @@ async function requestDownload(request, env, ctx) {
       .bind(id, ctx.account.id, release.id, kind, period, ctx.ip, ctx.at, new Date(Date.now() + 86400000).toISOString(),
         testerLimit, ctx.account.id, kind, period, modId, testerLimit, ipLimit, ctx.ip, kind, period, modId, ipLimit);
     const results = await db.batch([claim, audit(db, ctx, "download_authorized", "download", ctx.account, null,
-      { kind, version: release.version, releaseId: release.id, transferId: id }, "", id)]);
+      { modId, kind, version: release.version, releaseId: release.id, transferId: id }, "", id)]);
     const result = results[0];
     if (!result.meta.changes) {
       const used = await db.prepare("SELECT count(*) total FROM portal_downloads WHERE account_id=? AND kind=? AND period=? AND release_id IN (SELECT id FROM portal_releases WHERE mod_id=?)").bind(ctx.account.id, kind, period, modId).first();
@@ -380,7 +377,7 @@ async function requestDownload(request, env, ctx) {
     }
   }
   if (reason) await audit(db, ctx, "download_failed", "download", ctx.account, null,
-    { kind, version: release?.version || null, releaseId: release?.id || null }, reason).run();
+    { modId, kind, version: release?.version || null, releaseId: release?.id || null }, reason).run();
   if (reason) return response({ error: "Download Failed" }, 403);
   return response({ url: ROOT + "/downloads/" + id, transferId: id });
 }
@@ -391,7 +388,7 @@ async function streamDownload(request, env, ctx, id) {
   let reason = !grant ? "Transfer authorization not found" : (grant.status !== "published" ? "Release was withdrawn" : (grant.expires_at < ctx.at ? "Transfer authorization expired" : ""));
   if (!reason) { try { await requireMod(db, ctx.account, grant.mod_id); } catch { reason = "Mod assignment removed or mod archived"; } }
   if (reason) {
-    await audit(db, ctx, "download_failed", "download", ctx.account, null, { transferId: id }, reason).run();
+    await audit(db, ctx, "download_failed", "download", ctx.account, null, { modId: grant?.mod_id, transferId: id }, reason).run();
     return response({ error: "Download Failed" }, 403);
   }
   const item = JSON.parse(grant.artifacts_json)[grant.kind];
@@ -411,7 +408,7 @@ async function streamDownload(request, env, ctx, id) {
     for (const name of ["Content-Length", "Content-Range"]) if (upstream.headers.has(name)) output.set(name, upstream.headers.get(name));
     return new Response(upstream.body, { status: upstream.status, headers: output });
   } catch (error) {
-    await audit(db, ctx, "download_failed", "download", ctx.account, null, { transferId: id, version: grant.version }, error.message).run();
+    await audit(db, ctx, "download_failed", "download", ctx.account, null, { modId: grant.mod_id, transferId: id, version: grant.version }, error.message).run();
     return response({ error: "Download Failed" }, 502);
   }
 }

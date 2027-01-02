@@ -1,3 +1,4 @@
+import {auditEntry} from "./audit.mjs";
 import {accountRole} from './access.mjs';
 export const issueTypes=['Bug','Feature','Improvement','Issue','Task'];
 export const issueStatuses=['Roadmap','Open','In progress','Blocked','Testing','Completed','Cancelled'];
@@ -95,7 +96,7 @@ async function bulkIssues(request,db,ctx,{response,reject,body}){
   db.prepare("INSERT INTO portal_issue_bulk_guard(id) SELECT ? WHERE (SELECT count(*) FROM portal_issues i JOIN json_each(?) v ON i.id=json_extract(v.value,'$.id') AND i.revision=json_extract(v.value,'$.revision') WHERE i.deleted_at IS NULL)=?").bind(guard,JSON.stringify(targets),targets.length),
   db.prepare("WITH edits AS (SELECT json_extract(value,'$.after.id') id,value FROM json_each(?)) UPDATE portal_issues SET "+fields.map(k=>k+"=(SELECT json_extract(value,'$.after."+k+"') FROM edits WHERE edits.id=portal_issues.id)").join(',')+' WHERE id IN (SELECT id FROM edits) AND EXISTS(SELECT 1 FROM portal_issue_bulk_guard WHERE id=?)').bind(payload,guard),
   db.prepare("INSERT INTO portal_issue_events(id,issue_id,at,actor,action,note,before_json,after_json) SELECT json_extract(value,'$.event'),json_extract(value,'$.after.id'),?,?,?,'',json_extract(value,'$.before'),json_extract(value,'$.after') FROM json_each(?) WHERE EXISTS(SELECT 1 FROM portal_issue_bulk_guard WHERE id=?)").bind(now,ctx.account.name,deleting?'bulk_deleted':'bulk_updated',payload,guard),
-  issueAudit(db,ctx,deleting?'issue_bulk_deleted':'issue_bulk_updated',null,changes.length+' selected items',null,{ids,patch,action:deleting?'delete':'edit'},changes.length),
+  issueAudit(db,ctx,deleting?'issue_bulk_deleted':'issue_bulk_updated',null,changes.length+' selected items',null,{modIds:[...new Set(changes.map(c=>c.after.mod_id).filter(Boolean))],ids,patch,action:deleting?'delete':'edit'},changes.length),
   db.prepare('DELETE FROM portal_issue_bulk_guard WHERE id=?').bind(guard)
  ]);
  if(!Number(result[0].meta.changes))reject(409,'A selected item changed before saving. Nothing was changed. Refresh and select the items again.');
@@ -127,5 +128,5 @@ async function importReleases(request,db,ctx,{response,reject,body}){
  return response({imported:results.filter((r,n)=>n%3===0&&Number(r.meta.changes)).length,items:imported.map(item)});
 }
 function issueAudit(db,ctx,action,id,title,before,after,count){
- return db.prepare('INSERT INTO portal_audit(id,at,actor_id,actor_name,subject_id,subject_name,kind,action,ip,session_ref,before_json,after_json,reason) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=?').bind(crypto.randomUUID(),new Date().toISOString(),ctx.account.id,ctx.account.name,id,title,'issue',action,ctx.ip,ctx.session?.audit_id||'',before?JSON.stringify(before):null,after?JSON.stringify(after):null,'Admin issue tracker',count);
+ return auditEntry(db,ctx,"issue",action,{id,name:title},before,after,"Admin issue tracker"," WHERE changes()=?",[count]);
 }

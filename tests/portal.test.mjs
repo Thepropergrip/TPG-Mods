@@ -140,6 +140,14 @@ test("quota claims are atomic and transfer reuse does not create new usage", asy
   assert.equal(results.filter(r => r.status === 403).length, 2);
   assert.equal((await f.db.prepare("SELECT count(*) n FROM portal_downloads").first()).n, 1);
   assert.equal((await f.db.prepare("SELECT count(*) n FROM portal_audit WHERE action='download_authorized'").first()).n, 1);
+  const owner = await f.signIn(ADMIN);
+  await f.db.prepare("UPDATE portal_mods SET name='Renamed' WHERE id='raider'").run();
+  const history = await (await f.call("/admin/history?kind=download&q=Raider%20Drone&export=1", "GET", undefined, owner)).json();
+  assert.equal(history.total, 3);
+  for (const record of history.records) {
+    assert.equal(record.modName, "TPG Raider Drone");
+    assert.equal(record.after.modId, "raider");
+  }
   const grant = await results.find(r => r.status === 200).json();
   await f.call(grant.url.replace("/testing/api", ""), "GET", undefined, tester);
   assert.equal((await f.db.prepare("SELECT count(*) n FROM portal_downloads").first()).n, 1);
